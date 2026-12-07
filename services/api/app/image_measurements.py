@@ -61,10 +61,7 @@ def estimate_body_measurements(pose_results: list[dict], height_cm: float) -> di
         estimates = {}
         def add(name, distance_fraction, names):
             visibility_score = min(.65, max(0.0, vis(names) * .65))
-            # distance_fraction is already normalized by the pose's height span.
-            # Multiplying by supplied stature converts that dimensionless ratio
-            # to centimetres; applying a second coordinate scale would divide
-            # by the height span twice and suppress valid estimates.
+            # distance_fraction is dimensionless: scale directly by supplied stature.
             value = distance_fraction * height_cm
             maximum = height_cm * MAX_STATURE_RATIOS.get(name,.4)
             if 1.0 <= value <= maximum and visibility_score >= .35:
