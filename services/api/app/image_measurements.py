@@ -3,7 +3,7 @@
 Model-relative 3D world landmarks are preferred. Normalized 2D image landmarks
 are the fallback. Both remain estimates, not scan measurements.
 """
-from math import hypot, sqrt
+from math import sqrt
 from statistics import median
 
 MAX_STATURE_RATIOS = {
@@ -57,12 +57,15 @@ def estimate_body_measurements(pose_results: list[dict], height_cm: float) -> di
         height_span = _distance(point("nose"),ankles) / .92
         if height_span < .2:
             continue
-        scale = height_cm / height_span
         vis = lambda names: sum(p[name].get("visibility",0) for name in names) / len(names)
         estimates = {}
         def add(name, distance_fraction, names):
             visibility_score = min(.65, max(0.0, vis(names) * .65))
-            value = distance_fraction * scale
+            # distance_fraction is already normalized by the pose's height span.
+            # Multiplying by supplied stature converts that dimensionless ratio
+            # to centimetres; applying a second coordinate scale would divide
+            # by the height span twice and suppress valid estimates.
+            value = distance_fraction * height_cm
             maximum = height_cm * MAX_STATURE_RATIOS.get(name,.4)
             if 1.0 <= value <= maximum and visibility_score >= .35:
                 estimates[name] = {
