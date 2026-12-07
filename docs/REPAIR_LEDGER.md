@@ -6,7 +6,7 @@ This ledger tracks the audit findings against the rebuild branch. A code change 
 
 | ID | Original finding | Repair | Verification |
 |---|---|---|---|
-| HF-001 | Production frontend silently fell back to localhost | Production API URL is now required; no localhost fallback in production | Frontend CI; Vercel preview |
+| HF-001 | Production frontend silently fell back to localhost | Production interface defaults to the Render API origin; local development alone uses localhost | Frontend CI; Render static-site deployment pending |
 | HF-002 | Frontend/API assets had no project authorization | Random project bearer token, SHA-256 token hash, token-authenticated report/model/blueprint/delete | Store tests and frontend wiring |
 | HF-003 | No project metadata persistence | SQLite project store on configured persistent data path | Store create/read/delete tests |
 | HF-004 | No durable Render disk declaration | Persistent disk and readiness health check added to Render Blueprint | Blueprint planning attempted; blocked by account billing prerequisite |
@@ -55,8 +55,7 @@ These are not cosmetic tasks and must not be represented as completed:
 | ID | Remaining issue | Required work |
 |---|---|---|
 | OPS-001 | Render service not provisioned | Complete Render account payment setup, review Blueprint plan, approve resource creation |
-| OPS-002 | Vercel production API URL absent | Set NEXT_PUBLIC_API_URL after Render service URL exists and redeploy |
-| OPS-003 | Render CORS value is manual | Set CORS_ORIGINS to exact Vercel production/preview origins |
+| OPS-003 | Render CORS value is manual | Set CORS_ORIGINS to the exact Render static-site origin |
 | OPS-004 | Managed key lifecycle absent | Add KMS-backed key storage, rotation, recovery and documented backup handling; current Fernet key is supplied as a private environment secret |
 | OPS-005 | No malware scanning | Add upload scanning or a documented trusted-upload policy |
 | OPS-006 | No distributed rate limiting | Add edge/API-level abuse controls before public launch; the local worker semaphore is capacity protection, not an IP/user rate limiter |
@@ -68,14 +67,14 @@ These are not cosmetic tasks and must not be represented as completed:
 
 ## Deployment gate
 
-Render Blueprint creation returned need_payment_info. No Render service, disk or paid resource was created. The Blueprint record exists, but its first plan failed. Do not mark the backend deployed until the plan is successfully reviewed and approved, the service reaches healthy status, and the frontend completes a live upload → pose → image-derived measurement → geometry → report → download → delete test.
+Render Blueprint provisioning returned need_payment_info. No HumanForge service or persistent disk was created. The branch now defines both the Render static interface and Docker API service. Do not mark deployment complete until the account billing prerequisite is resolved, the plan is reviewed and approved, both Render resources are live, the API reaches healthy readiness, and the frontend completes a live upload → pose → image-derived measurement → geometry → report → download → delete test.
 
 ## Quality gate
 
 Required before merging the draft pull request:
 - Backend unit/integration suite passes on the latest commit.
 - Frontend lint, TypeScript and production build pass on the latest commit.
-- Vercel preview reaches READY.
+- Render static-site deployment reaches live/ready.
 - Render API reaches healthy readiness state after provisioning.
 - Live cross-origin authenticated workflow passes.
 - No secrets are committed to the repository.
