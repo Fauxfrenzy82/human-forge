@@ -1,13 +1,13 @@
-import hashlib, json, logging, os, re, shutil, tempfile, uuid
+import asyncio, hashlib, json, logging, os, re, shutil, tempfile, uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from PIL import Image, ImageOps, UnidentifiedImageError
-from .config import UPLOAD_DIR, MAX_UPLOAD_MB, MAX_TOTAL_UPLOAD_MB, MAX_IMAGES, MAX_IMAGE_PIXELS, CORS_ORIGINS, APP_ENV, POSE_MODEL_PATH
+from .config import UPLOAD_DIR, MAX_UPLOAD_MB, MAX_TOTAL_UPLOAD_MB, MAX_IMAGES, MAX_IMAGE_PIXELS, MAX_CONCURRENT_RECONSTRUCTIONS, CORS_ORIGINS, APP_ENV, POSE_MODEL_PATH
 from .anthropometry import baseline_dimensions, validate_height, validate_measurement_consistency
 from .image_measurements import estimate_body_measurements
 from .geometry import build_proxy, validate_scene, validate_exported_glb
@@ -49,6 +49,17 @@ async def security_headers(request, call_next):
     return response
 MEASUREMENT_KEYS={"shoulder_width_cm","chest_circumference_cm","waist_circumference_cm","hip_circumference_cm","hip_width_cm","inseam_cm","hand_length_cm","foot_length_cm"}
 PROJECT_ID_RE=re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+RECONSTRUCTION_SLOTS=asyncio.Semaphore(MAX_CONCURRENT_RECONSTRUCTIONS)
+
+async def reconstruction_slot():
+    try:
+        await asyncio.wait_for(RECONSTRUCTION_SLOTS.acquire(), timeout=0.25)
+    except asyncio.TimeoutError as exc:
+        raise HTTPException(503,"The CPU reconstruction worker is busy. Retry shortly.",headers={"Retry-After":"10"}) from exc
+    try:
+        yield
+    finally:
+        RECONSTRUCTION_SLOTS.release()
 
 @app.get("/")
 def root():
@@ -137,7 +148,7 @@ async def _store_upload(upload,destination,remaining,index):
         await upload.close()
 
 @app.post("/v1/projects/reconstruct")
-async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=Form("unspecified"),style:str=Form("realistic-proxy"),notes:str=Form(""),measurements_json:str=Form("{}"),consent_confirmed:bool=Form(False),images:list[UploadFile]=File(...)):
+async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=Form("unspecified"),style:str=Form("realistic-proxy"),notes:str=Form(""),measurements_json:str=Form("{}"),consent_confirmed:bool=Form(False),images:list[UploadFile]=File(...),_slot:None=Depends(reconstruction_slot)):
     if not consent_confirmed:
         raise HTTPException(422,"Confirm that you have permission to upload and process every person's photographs.")
     try:
