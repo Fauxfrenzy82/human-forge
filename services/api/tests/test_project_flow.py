@@ -31,6 +31,8 @@ class ProjectFlowTests(unittest.TestCase):
                     token = result["project_token"]
                     self.assertEqual(result["reconstruction_level"], "parametric_proxy")
                     self.assertEqual(result["image_pose_analysis"][0]["status"], "no_pose_detected")
+                    self.assertEqual(result["images"][0]["evidence_class"], "observed")
+                    self.assertEqual(result["images"][0]["evidence_type"], "image")
                     self.assertEqual(client.get(f"/v1/projects/{project_id}/model.glb").status_code, 404)
                     headers = {"X-Project-Token":token}
                     model = client.get(f"/v1/projects/{project_id}/model.glb", headers=headers)
