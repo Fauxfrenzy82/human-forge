@@ -11,7 +11,7 @@ from .image_measurements import estimate_body_measurements
 from .geometry import build_proxy, validate_scene, validate_exported_glb
 from .pose import analyze_poses
 from .blueprint import build_blueprint_svg
-from .store import initialize_store, issue_project_token, save_project, get_project, authorize_project, delete_project, database_ready
+from .store import initialize_store, issue_project_token, save_project, get_project, authorize_project, delete_project, database_ready, list_project_ids
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL","INFO"))
 logger=logging.getLogger("humanforge.api")
