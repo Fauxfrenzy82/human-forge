@@ -7,6 +7,7 @@ from starlette.concurrency import run_in_threadpool
 from PIL import Image, ImageOps, UnidentifiedImageError
 from .config import UPLOAD_DIR, MAX_UPLOAD_MB, MAX_TOTAL_UPLOAD_MB, MAX_IMAGES, MAX_IMAGE_PIXELS, CORS_ORIGINS
 from .anthropometry import baseline_dimensions, validate_height, validate_measurement_consistency
+from .image_measurements import estimate_body_measurements
 from .geometry import build_proxy, validate_scene
 from .pose import analyze_poses
 from .blueprint import build_blueprint_svg
@@ -121,8 +122,9 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
         pose_batch = await run_in_threadpool(analyze_poses, [folder/record["stored_name"] for record in records])
         pose_results=[{"image":record["stored_name"], **pose} for record, pose in zip(records, pose_batch)]
         height_m=validate_height(height_cm)
-        dimensions=baseline_dimensions(height_m,supplied)
-        scene=await run_in_threadpool(build_proxy,height_m,supplied)
+        image_estimates=estimate_body_measurements(pose_results,height_cm)
+        dimensions=baseline_dimensions(height_m,supplied,image_estimates)
+        scene=await run_in_threadpool(build_proxy,height_m,supplied,image_estimates)
         mesh_validation=await run_in_threadpool(validate_scene,scene,height_m)
         model=folder/"model.glb"
         await run_in_threadpool(scene.export,model)
@@ -131,12 +133,12 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
         report={"project_id":project_id,"status":"proxy-generated","reconstruction_level":"parametric_proxy",
           "subject":{"height_cm":height_cm,"age_band":age_band,"sex":sex,"style":style,"notes":notes,"supplied_measurements_cm":supplied},
           "images":records,
-          "image_pose_analysis":pose_results,
+          "image_pose_analysis":pose_results,\n          "image_derived_measurements":image_estimates,
           "measurements":{d.name:{"value_m":round(d.value_m,4),"evidence_class":d.evidence_class,"confidence":d.confidence,"provenance":d.provenance} for d in dimensions},
           "evidence_summary":{"supplied":1+len(supplied),"observed":len(records),"derived":0,"inferred":sum(d.evidence_class=="inferred" for d in dimensions),"unknown":None},
           "validation":{"mesh":mesh_validation,"measurement_warnings":consistency},
-          "pipeline":{"image_validation":"passed","image_landmark_detection":"completed" if any(p.get("status")=="pose_detected" for p in pose_results) else "no_landmarks_detected","camera_calibration":"not_performed","multi_view_reconstruction":"not_performed","geometry_generation":"passed","mesh_validation":"basic_geometric_integrity"},
-          "warnings":["MediaPipe Pose provides 2D body landmarks when a pose is visible; these are not calibrated 3D anatomy and do not yet deform the generated proxy.","The GLB is a generic stature-scaled proxy, not a person-specific scan reconstruction.","Age band, anatomical configuration and output style are metadata only; no learned morphology model is connected.","Unknown anatomical regions have not been exhaustively inventoried; unknown count is intentionally null rather than fabricated."]}
+          "pipeline":{"image_validation":"passed","image_landmark_detection":"completed" if any(p.get("status")=="pose_detected" for p in pose_results) else "no_landmarks_detected","image_measurement_estimation":"completed" if image_estimates else "no_usable_measurements","camera_calibration":"not_performed","multi_view_reconstruction":"not_performed","geometry_generation":"passed","mesh_validation":"basic_geometric_integrity"},
+          "warnings":["Image-derived segment estimates now influence proxy geometry, but they remain approximate 2D ratios without camera calibration or multi-view triangulation.","The GLB is a generic stature-scaled proxy, not a person-specific scan reconstruction.","Age band, anatomical configuration and output style are metadata only; no learned morphology model is connected.","Unknown anatomical regions have not been exhaustively inventoried; unknown count is intentionally null rather than fabricated."]}
         token,token_hash=issue_project_token()
         save_project(project_id,token_hash,report)
         (folder/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
