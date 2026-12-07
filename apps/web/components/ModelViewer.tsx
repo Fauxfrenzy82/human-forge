@@ -55,7 +55,7 @@ function CameraPreset({ view }: { view: string }) {
   }, [camera, view]);
   return null;
 }
-function ModelFromUrl({ url }: { url: string }) {
-  const gltf = useGLTF(url);
+function ModelFromUrl({ url, token }: { url: string; token: string }) {
+  const gltf = useGLTF(url, true, true, (loader) => loader.setRequestHeader({ "X-Project-Token": token }));
   return <primitive object={gltf.scene} />;
 }
