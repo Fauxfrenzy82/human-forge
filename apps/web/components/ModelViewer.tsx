@@ -19,14 +19,14 @@ function ProxyFigure() {
     </mesh>
   )}</group>;
 }
-export default function ModelViewer({ modelUrl }: { modelUrl?: string }) {
+export default function ModelViewer({ modelUrl, projectToken }: { modelUrl?: string; projectToken?: string }) {
   return <div className="h-[430px] w-full overflow-hidden rounded-xl bg-[#11161b]">
     <Canvas camera={{ position: [2.8, 1.9, 3.2], fov: 35 }} shadows>
       <color attach="background" args={["#11161b"]} />
       <ambientLight intensity={1.4} />
       <directionalLight position={[3,5,4]} intensity={2.2} castShadow />
       <Suspense fallback={null}>
-        {modelUrl ? <ModelFromUrl url={modelUrl} /> : <ProxyFigure />}
+        {modelUrl && projectToken ? <ModelFromUrl url={modelUrl} token={projectToken} /> : <ProxyFigure />}
         <Grid position={[0,0,0]} args={[8,8]} cellColor="#303942" sectionColor="#53615f" fadeDistance={10} />
         <ContactShadows position={[0,.005,0]} opacity={.35} scale={4} blur={2} />
       </Suspense>
