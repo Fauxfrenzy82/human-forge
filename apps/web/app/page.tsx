@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { Upload, ScanLine, Ruler, ShieldAlert, FileDown, ImagePlus, Activity } from "lucide-react";
+import { ScanLine, ShieldAlert, FileDown, ImagePlus, Activity } from "lucide-react";
 const ModelViewer = dynamic(() => import("../components/ModelViewer"), { ssr: false });
 const API = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "");
 
-type Result = { project_id: string; project_token: string; status: string; mesh_url?: string; measurements: Record<string, unknown>; evidence_summary: Record<string, number | null>; warnings: string[] };
+type Result = { project_id: string; project_token: string; status: string; mesh_url?: string; measurements: Record<string, { value_m: number; evidence_class: string; confidence: number | null; provenance: string }>; evidence_summary: Record<string, number | null>; image_pose_analysis?: Array<{ image: string; status: string; landmark_count?: number }>; validation?: { mesh?: { mesh_count: number; height_m: number; validation: string }; measurement_warnings?: string[] }; warnings: string[] };
 export default function Home() {
   const [files, setFiles] = useState<File[]>([]);
   const [height, setHeight] = useState("170");
@@ -60,6 +60,7 @@ export default function Home() {
     if (!list) return;
     const accepted = ["image/jpeg", "image/png", "image/webp"];
     const incoming = Array.from(list);
+    if (files.length + incoming.length > 8) setError("A project can contain at most 8 photographs.");
     const invalid = incoming.filter(f => !accepted.includes(f.type));
     const oversized = incoming.filter(f => f.size > 20 * 1024 * 1024);
     if (invalid.length) setError("Only JPEG, PNG and WebP photographs are accepted.");
@@ -96,7 +97,7 @@ export default function Home() {
       <div className="hidden sm:flex items-center gap-2 text-xs text-muted"><span className="h-2 w-2 rounded-full bg-emerald-400"/> CPU geometry engine · Research build 0.1</div>
     </header>
     <section className="max-w-[1500px] mx-auto px-5 md:px-10 py-8">
-      <div className="mb-8 max-w-3xl"><div className="smallcaps mb-3">Evidence-led digital human construction</div><h1 className="text-3xl md:text-5xl font-semibold leading-tight tracking-tight">From human evidence<br/><span className="text-accent">to editable geometry.</span></h1><p className="text-muted mt-4 leading-relaxed max-w-2xl">Provide photographs and known measurements. HumanForge anchors the model to real-world scale, records what is known versus estimated, and prepares geometry for downstream reconstruction.</p></div>
+      <div className="mb-8 max-w-3xl"><div className="smallcaps mb-3">Evidence-led digital human construction</div><h1 className="text-3xl md:text-5xl font-semibold leading-tight tracking-tight">From human evidence<br/><span className="text-accent">to inspectable geometry.</span></h1><p className="text-muted mt-4 leading-relaxed max-w-2xl">Provide photographs and known measurements. HumanForge anchors the model to real-world scale, records what is known versus estimated, and prepares geometry for downstream reconstruction.</p></div>
       <div className="grid xl:grid-cols-[430px_minmax(0,1fr)] gap-5 items-start">
         <section className="panel p-5 space-y-5">
           <div className="flex items-center justify-between"><h2 className="font-semibold">01 / Subject evidence</h2><span className="smallcaps">Required inputs</span></div>
@@ -104,6 +105,7 @@ export default function Home() {
             <input id="photos" type="file" accept="image/*" multiple className="hidden" onChange={e=>addFiles(e.target.files)} />
             <label htmlFor="photos" className="cursor-pointer flex flex-col items-center gap-2"><div className="rounded-full bg-[#29332f] p-3 text-accent"><ImagePlus size={22}/></div><span className="text-sm font-medium">Drop photographs or browse</span><span className="text-xs text-muted">Front, side and rear views improve constraints · up to 8 images</span></label>
           </div>
+          {Number(totalSize) > 80 && <p className="text-xs text-red-300">Combined image size exceeds the 80 MB project limit.</p>}
           {files.length>0 && <div className="space-y-2">{files.map((f,i)=><div key={i} className="flex items-center justify-between text-xs bg-[#11151a] rounded-lg px-3 py-2"><span className="truncate mr-3">{f.name}</span><button className="text-muted hover:text-white" onClick={()=>setFiles(p=>p.filter((_,j)=>j!==i))}>Remove</button></div>)}<div className="text-[11px] text-muted">{files.length} image(s) · {totalSize} MB</div></div>}
           <div className="grid grid-cols-2 gap-3">
             <label><span className="label">Stature (cm) *</span><input className="field" type="number" min="30" max="250" step=".1" value={height} onChange={e=>setHeight(e.target.value)}/></label>
@@ -112,7 +114,7 @@ export default function Home() {
             <label><span className="label">Output target (metadata only)</span><select className="field" value={style} onChange={e=>setStyle(e.target.value)}><option value="realistic-proxy">Realistic proxy</option><option value="animation">Animation base</option><option value="game">Game asset base</option><option value="anime">Anime proportion base</option></select></label>
           </div>
           <div className="space-y-3"><div><div className="label">Additional measured dimensions (cm)</div><p className="text-[11px] text-muted">Optional. Enter only measurements you actually know; blank values remain inferred.</p></div><div className="grid grid-cols-2 gap-3">{measurementFields.map(([key,label])=><label key={key}><span className="label">{label}</span><input className="field" type="number" min="1" max="250" step=".1" placeholder="—" value={measurements[key]||""} onChange={e=>setMeasurements(p=>({...p,[key]:e.target.value}))}/></label>)}</div></div>
-          <label><span className="label">Clothing / pose / camera notes</span><textarea className="field min-h-[90px] resize-y" value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Optional: hoodie, trousers, standing pose, camera angle, lens details, occluded regions..."/></label>
+          <label><span className="label">Clothing / pose / camera notes</span><textarea className="field min-h-[90px] resize-y" maxLength={4000} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Optional: hoodie, trousers, standing pose, camera angle, lens details, occluded regions..."/></label>
           <button disabled={!canSubmit} onClick={generate} className="btn btn-primary w-full flex justify-center items-center gap-2">{busy?<><Activity size={16} className="animate-pulse"/> Processing evidence…</>:<><ScanLine size={16}/> Build scaled geometry</>}</button>
           {error && <p className="text-sm text-red-300">{error}</p>}
           <div className="text-[11px] text-muted leading-relaxed flex gap-2"><ShieldAlert size={15} className="shrink-0 mt-0.5"/> Photographs are sensitive data. Upload only images you have permission to use. This prototype does not perform hidden-anatomy recovery.</div>
@@ -125,9 +127,13 @@ export default function Home() {
           <div className="grid md:grid-cols-3 gap-3">
             {[["Scale anchor",height+" cm","User supplied"],["Image evidence",String(files.length),"Uploaded"],["Geometry state",result?"Generated":"Awaiting input",result?"CPU proxy":"Not generated"]].map(([a,b,c])=><div className="panel p-4" key={a}><div className="smallcaps">{a}</div><div className="text-xl font-semibold mt-2">{b}</div><div className="text-xs text-muted mt-1">{c}</div></div>)}
           </div>
-          {result && <div className="panel p-5 space-y-4"><div className="flex items-center justify-between"><div><div className="smallcaps">03 / Reconstruction report</div><h3 className="font-semibold mt-1">Evidence and generated assets</h3></div><div className="flex flex-wrap gap-2"><button className="btn btn-secondary text-sm" onClick={deleteCurrentProject}>Delete project</button><button className="btn btn-secondary flex items-center gap-2 text-sm" onClick={()=>downloadAsset(`/v1/projects/${result.project_id}/blueprint.svg`,"humanforge-measurement-sheet.svg")}>Blueprint SVG</button><button className="btn btn-secondary flex items-center gap-2 text-sm" onClick={()=>downloadAsset(`/v1/projects/${result.project_id}/model.glb`,"humanforge-proxy.glb")}><FileDown size={15}/> GLB</button></div></div>
+          {result && <div className="panel p-5 space-y-4"><div className="flex items-center justify-between"><div><div className="smallcaps">03 / Geometry report</div><h3 className="font-semibold mt-1">Evidence and generated assets</h3></div><div className="flex flex-wrap gap-2"><button className="btn btn-secondary text-sm" onClick={deleteCurrentProject}>Delete project</button><button className="btn btn-secondary flex items-center gap-2 text-sm" onClick={()=>downloadAsset(`/v1/projects/${result.project_id}/blueprint.svg`,"humanforge-measurement-sheet.svg")}>Blueprint SVG</button><button className="btn btn-secondary flex items-center gap-2 text-sm" onClick={()=>downloadAsset(`/v1/projects/${result.project_id}/model.glb`,"humanforge-proxy.glb")}><FileDown size={15}/> GLB</button></div></div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{Object.entries(result.evidence_summary).map(([k,v])=><div className="bg-[#11151a] p-3 rounded-lg" key={k}><div className="text-xl font-semibold">{v}</div><div className="text-xs text-muted capitalize">{k}</div></div>)}</div>
-            <div className="text-xs text-muted">Project ID: {result.project_id} · Status: {result.status}</div>
+            <div className="text-xs text-muted">Project ID: {result.project_id} · Status: {result.status} · Level: parametric proxy</div>
+            {result.image_pose_analysis && <div className="space-y-2"><div className="label">Image pose analysis</div>{result.image_pose_analysis.map(item=><div key={item.image} className="flex justify-between text-xs bg-[#11151a] rounded-lg px-3 py-2"><span>{item.image}</span><span className="text-muted">{item.status.replaceAll("_"," ")} · {item.landmark_count ?? 0} landmarks</span></div>)}</div>}
+            {result.validation?.mesh && <div className="text-xs text-muted">Mesh validation: {result.validation.mesh.validation} · {result.validation.mesh.mesh_count} components · {result.validation.mesh.height_m.toFixed(3)} m vertical extent</div>}
+            {result.validation?.measurement_warnings?.map((w,i)=><p key={"measurement-"+i} className="text-xs text-amber-200 bg-amber-950/30 p-3 rounded-lg">{w}</p>)}
+            <div className="space-y-2"><div className="label">Generated measurements</div>{Object.entries(result.measurements).map(([name,item])=><div key={name} className="grid grid-cols-[1fr_auto_auto] gap-3 text-xs bg-[#11151a] rounded-lg px-3 py-2"><span className="capitalize">{name.replaceAll("_"," ")}</span><span>{item.value_m.toFixed(3)} m</span><span className="text-muted">{item.evidence_class}</span></div>)}</div>
             {result.warnings.map((w,i)=><p key={i} className="text-xs text-amber-200 bg-amber-950/30 p-3 rounded-lg">{w}</p>)}
           </div>}
         </section>
