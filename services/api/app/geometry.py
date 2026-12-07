@@ -48,3 +48,8 @@ def validate_scene(scene:trimesh.Scene,expected_height_m:float)->dict:
     if not meshes or any(len(m.faces)==0 or not np.isfinite(m.vertices).all() for m in meshes):
         raise ValueError("Generated scene contains invalid mesh geometry.")
     return {"mesh_count":len(meshes),"bounds_m":bounds.tolist(),"height_m":float(extent[1]),"validation":"basic_geometric_integrity"}
+
+
+def validate_exported_glb(path, expected_height_m: float) -> dict:
+    loaded = trimesh.load(path, force="scene")
+    return validate_scene(loaded, expected_height_m)
