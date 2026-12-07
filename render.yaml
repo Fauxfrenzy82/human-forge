@@ -31,7 +31,7 @@ services:
       - key: CORS_ORIGINS
         sync: false
       - key: HUMANFORGE_ENCRYPTION_KEY
-        sync: false
+        generateValue: true
 
   - type: web
     name: humanforge-web
