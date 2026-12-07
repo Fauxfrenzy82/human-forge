@@ -21,6 +21,7 @@ class ProjectFlowTests(unittest.TestCase):
             image_bytes = image_buffer.getvalue()
             with patch.dict(os.environ, {"HUMANFORGE_ENCRYPTION_KEY":Fernet.generate_key().decode()}), \
                  patch("app.main.UPLOAD_DIR", upload_dir), \
+                 patch("app.main.ensure_model_asset", return_value=Path(tmp) / "model.task"), \
                  patch("app.store.DATABASE_PATH", database), \
                  patch("app.main.analyze_poses", return_value=[{"status":"no_pose_detected","landmarks":[]}]):
                 with TestClient(app) as client:
