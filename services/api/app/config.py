@@ -11,7 +11,7 @@ def _int_env(name: str, default: int, minimum: int, maximum: int) -> int:
     return value
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = Path(os.getenv("DATA_DIR", str(BASE_DIR)))
+DATA_DIR = Path(os.getenv("DATA_DIR", str(BASE_DIR / "data")))
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", str(DATA_DIR / "uploads")))
 DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(DATA_DIR / "humanforge.sqlite3")))
 MAX_UPLOAD_MB = _int_env("MAX_UPLOAD_MB", 20, 1, 250)
