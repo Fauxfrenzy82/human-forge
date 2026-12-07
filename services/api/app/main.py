@@ -118,6 +118,7 @@ async def _store_upload(upload,destination,remaining,index):
         # Re-encode after EXIF orientation correction to strip GPS/device metadata.
         with Image.open(temp) as source:
             clean=ImageOps.exif_transpose(source)
+            width,height=clean.size
             if fmt=="JPEG":
                 clean.convert("RGB").save(final,format="JPEG",quality=95,optimize=True)
             elif fmt=="PNG":
@@ -136,7 +137,9 @@ async def _store_upload(upload,destination,remaining,index):
         await upload.close()
 
 @app.post("/v1/projects/reconstruct")
-async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=Form("unspecified"),style:str=Form("realistic-proxy"),notes:str=Form(""),measurements_json:str=Form("{}"),images:list[UploadFile]=File(...)):
+async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=Form("unspecified"),style:str=Form("realistic-proxy"),notes:str=Form(""),measurements_json:str=Form("{}"),consent_confirmed:bool=Form(False),images:list[UploadFile]=File(...)):
+    if not consent_confirmed:
+        raise HTTPException(422,"Confirm that you have permission to upload and process every person's photographs.")
     try:
         subject_input=SubjectInput(height_cm=height_cm,age_band=age_band,sex=sex,style=style,notes=notes)
     except ValidationError as exc:
