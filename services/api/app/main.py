@@ -1,4 +1,5 @@
 import hashlib, json, logging, os, re, shutil, tempfile, uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,7 +19,21 @@ from .store import initialize_store, issue_project_token, save_project, get_proj
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL","INFO"))
 logger=logging.getLogger("humanforge.api")
-app=FastAPI(title="HumanForge API",version="0.2.0",description="Evidence-aware parametric human geometry workspace.")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    UPLOAD_DIR.mkdir(parents=True,exist_ok=True)
+    require_encryption_key(APP_ENV)
+    initialize_store()
+    registered=set(list_project_ids())
+    for path in UPLOAD_DIR.iterdir():
+        if path.is_dir() and path.name not in registered:
+            shutil.rmtree(path,ignore_errors=True)
+    for project_id in registered:
+        if not (UPLOAD_DIR/project_id).is_dir():
+            delete_project(project_id)
+    yield
+
+app=FastAPI(title="HumanForge API",version="0.2.0",description="Evidence-aware parametric human geometry workspace.",lifespan=lifespan)
 app.add_middleware(CORSMiddleware,allow_origins=CORS_ORIGINS,allow_credentials=False,allow_methods=["GET","POST","DELETE","OPTIONS"],allow_headers=["Content-Type","X-Project-Token"])
 
 @app.middleware("http")
@@ -31,19 +46,6 @@ async def security_headers(request, call_next):
     return response
 MEASUREMENT_KEYS={"shoulder_width_cm","chest_circumference_cm","waist_circumference_cm","hip_circumference_cm","hip_width_cm","inseam_cm","hand_length_cm","foot_length_cm"}
 PROJECT_ID_RE=re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
-
-@app.on_event("startup")
-def startup():
-    UPLOAD_DIR.mkdir(parents=True,exist_ok=True)
-    require_encryption_key(APP_ENV)
-    initialize_store()
-    registered=set(list_project_ids())
-    for path in UPLOAD_DIR.iterdir():
-        if path.is_dir() and path.name not in registered:
-            shutil.rmtree(path,ignore_errors=True)
-    for project_id in registered:
-        if not (UPLOAD_DIR/project_id).is_dir():
-            delete_project(project_id)
 
 @app.get("/")
 def root():
