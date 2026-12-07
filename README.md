@@ -7,7 +7,7 @@ HumanForge is an evidence-aware human geometry workspace. It ingests consented p
 - Next.js / Three.js browser workspace.
 - FastAPI service with bounded, streamed image uploads.
 - JPEG, PNG and WebP validation, pixel limits, SHA-256 fingerprints, EXIF orientation correction and metadata-stripped storage.
-- CPU MediaPipe Pose Lite 2D landmark extraction (up to 33 landmarks when a visible pose is detected).
+- CPU MediaPipe Pose Landmarker Lite extraction (up to 33 image-space and model-relative 3D landmarks); the task asset is downloaded once from the pinned Google model URL and SHA-256 verified under DATA_DIR.
 - Stature-scaled 2D image-derived estimates for shoulder/hip width, torso, thigh, lower-leg, arm and foot segments; these estimates influence proxy geometry when supplied measurements are absent.
 - Explicit supplied-versus-inferred anthropometric values; generic priors have no fabricated confidence score.
 - Parametric GLB proxy generation and basic mesh integrity checks.
