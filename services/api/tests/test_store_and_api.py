@@ -6,7 +6,7 @@ from unittest.mock import patch
 class StoreTests(unittest.TestCase):
     def test_project_token_authorization_and_deletion(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with patch("app.config.DATABASE_PATH", Path(tmp) / "test.sqlite3"):
+            with patch("app.store.DATABASE_PATH", Path(tmp) / "test.sqlite3"):
                 from app import store
                 store.initialize_store()
                 token, token_hash = store.issue_project_token()
@@ -23,6 +23,12 @@ class StoreTests(unittest.TestCase):
         dims = {d.name:d for d in baseline_dimensions(1.7, {"inseam_cm":80})}
         self.assertAlmostEqual(dims["inseam"].value_m, .8)
         self.assertEqual(dims["inseam"].evidence_class, "supplied")
+
+    def test_geometry_passes_basic_integrity_validation(self):
+        from app.geometry import build_proxy, validate_scene
+        result = validate_scene(build_proxy(1.7), 1.7)
+        self.assertEqual(result["validation"], "basic_geometric_integrity")
+        self.assertGreater(result["mesh_count"], 0)
 
 if __name__ == "__main__":
     unittest.main()
