@@ -42,7 +42,8 @@ def estimate_body_measurements(pose_results: list[dict], height_cm: float) -> di
         def add(name, pixel_fraction, names):
             visibility_score = min(.65, max(0.0, vis(names) * .65))
             value = pixel_fraction * scale
-            if value > 0 and visibility_score >= .35:
+            maximum = height_cm * (.55 if name in {"shoulder_width","hip_width"} else .8)
+            if 1.0 <= value <= maximum and visibility_score >= .35:
                 estimates[name] = {"value_cm":round(value,2),"visibility_score":round(visibility_score,3)}
         add("shoulder_width",abs(p["left_shoulder"]["x_normalized"]-p["right_shoulder"]["x_normalized"])/height_span,
             ["left_shoulder","right_shoulder","nose","left_ankle","right_ankle"])
