@@ -42,7 +42,7 @@ def validate_scene(scene:trimesh.Scene,expected_height_m:float)->dict:
     bounds=scene.bounds
     if bounds is None or not np.isfinite(bounds).all(): raise ValueError("Generated scene has invalid bounds.")
     extent=bounds[1]-bounds[0]
-    if extent[1]<=0 or abs(extent[1]-expected_height_m)>max(.15,expected_height_m*.25):
+    if extent[1]<=0 or abs(extent[1]-expected_height_m)>max(.025,expected_height_m*.015):
         raise ValueError(f"Proxy vertical extent {extent[1]:.3f}m differs from stature {expected_height_m:.3f}m.")
     meshes=list(scene.geometry.values())
     if not meshes or any(len(m.faces)==0 or not np.isfinite(m.vertices).all() for m in meshes):
