@@ -2,7 +2,8 @@ FROM python:3.11-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    PORT=8000
+    PORT=8000 \
+    POSE_MODEL_PATH=/app/models/pose_landmarker_lite.task
 
 WORKDIR /app
 
@@ -14,6 +15,7 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+RUN python -c "from app.pose import ensure_model_asset; ensure_model_asset()"
 
 EXPOSE 8000
 CMD ["sh","-c","uvicorn app.main:app --host 0.0.0.0 --port $PORT"]
