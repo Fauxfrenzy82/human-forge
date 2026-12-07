@@ -27,7 +27,10 @@ ALIASES = {
 def baseline_dimensions(height_m: float, supplied_cm: dict[str, float] | None = None) -> list[Dimension]:
     supplied_cm = supplied_cm or {}
     dimensions = []
-    for name, ratio in RATIOS.items():
+    vertical_keys = {"head_height", "neck_length", "torso_length", "pelvis_height", "thigh_length", "lower_leg_length"}
+    vertical_total = sum(RATIOS[name] for name in vertical_keys)
+    for name, raw_ratio in RATIOS.items():
+        ratio = raw_ratio / vertical_total if name in vertical_keys else raw_ratio
         key = next((key for key, target in ALIASES.items() if target == name and key in supplied_cm), None)
         if key:
             dimensions.append(Dimension(name, supplied_cm[key] / 100.0, "supplied", 1.0, f"user-entered measurement: {key}"))
