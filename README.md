@@ -8,7 +8,7 @@ HumanForge is an evidence-aware human geometry workspace. It ingests consented p
 - FastAPI service with bounded, streamed image uploads.
 - JPEG, PNG and WebP validation, pixel limits, SHA-256 fingerprints, EXIF orientation correction and metadata-stripped storage.
 - CPU MediaPipe Pose Landmarker Lite extraction (up to 33 image-space and model-relative 3D landmarks); the task asset is downloaded once from the pinned Google model URL and SHA-256 verified under DATA_DIR.
-- Stature-scaled 2D image-derived estimates for shoulder/hip width, torso, thigh, lower-leg, arm and foot segments; these estimates influence proxy geometry when supplied measurements are absent.
+- Stature-scaled model-relative 3D pose estimates (with 2D fallback) for shoulder/hip width, torso, thigh, lower-leg, arm and foot segments; these estimates influence proxy geometry when supplied measurements are absent.
 - Explicit supplied-versus-inferred anthropometric values; generic priors have no fabricated confidence score.
 - Parametric GLB proxy generation and basic mesh integrity checks.
 - SVG orthographic schematic export with adaptive page fitting.
@@ -18,7 +18,7 @@ HumanForge is an evidence-aware human geometry workspace. It ingests consented p
 
 ## Scientific and product boundary
 
-The pose landmarks are 2D model inferences. Approximate image-space segment ratios now influence proxy dimensions, anchored to supplied stature and overridden by explicit user measurements. These estimates are not calibrated 3D anatomy: camera/view perspective, occlusion and pose remain sources of error. The generated GLB remains a parametric proxy, not a scan or exact reconstruction.
+Pose landmarks include normalized image-space points and model-relative 3D world points. Segment estimates prefer model-relative 3D distances, use 2D ratios as fallback, are scaled to supplied stature, and are overridden by explicit user measurements. They are not camera-calibrated multi-view geometry or a continuous anatomical surface; occlusion, pose and model bias remain sources of error. The generated GLB remains a parametric proxy, not a scan or exact reconstruction.
 
 Not yet implemented: camera calibration, multi-view correspondence, triangulation, bundle adjustment, person-specific 3D surface reconstruction, landmark-driven mesh fitting, calibrated population priors, age-specific morphology, face/hand reconstruction, texture recovery, or rigging. Unknown anatomy is not assigned fabricated values.
 
