@@ -25,9 +25,16 @@ class ProjectFlowTests(unittest.TestCase):
                  patch("app.store.DATABASE_PATH", database), \
                  patch("app.main.analyze_poses", return_value=[{"status":"no_pose_detected","landmarks":[]}]):
                 with TestClient(app) as client:
+                    denied = client.post(
+                        "/v1/projects/reconstruct",
+                        data={"height_cm":"170","age_band":"18-29","consent_confirmed":"false"},
+                        files={"images":("front.png",image_bytes,"image/png")},
+                    )
+                    self.assertEqual(denied.status_code, 422)
+                    self.assertIn("permission", denied.json()["detail"])
                     response = client.post(
                         "/v1/projects/reconstruct",
-                        data={"height_cm":"170","age_band":"18-29","sex":"unspecified","style":"realistic-proxy","measurements_json":"{}"},
+                        data={"height_cm":"170","age_band":"18-29","sex":"unspecified","style":"realistic-proxy","measurements_json":"{}","consent_confirmed":"true"},
                         files={"images":("front.png",image_bytes,"image/png")},
                     )
                     self.assertEqual(response.status_code, 200, response.text)
