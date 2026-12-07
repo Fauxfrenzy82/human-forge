@@ -26,6 +26,8 @@ services:
         value: 80
       - key: MAX_IMAGES
         value: 8
+      - key: MAX_CONCURRENT_RECONSTRUCTIONS
+        value: 1
       - key: CORS_ORIGINS
         sync: false
       - key: HUMANFORGE_ENCRYPTION_KEY
