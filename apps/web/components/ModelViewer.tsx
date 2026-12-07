@@ -1,8 +1,7 @@
 "use client";
 import { Canvas } from "@react-three/fiber";
-import { OrbitControls, Grid, ContactShadows } from "@react-three/drei";
+import { OrbitControls, Grid, ContactShadows, useGLTF } from "@react-three/drei";
 import { Suspense } from "react";
-import * as THREE from "three";
 
 function ProxyFigure() {
   const parts: [number, number, number, number, number, number][] = [
@@ -36,7 +35,6 @@ export default function ModelViewer({ modelUrl }: { modelUrl?: string }) {
   </div>;
 }
 function ModelFromUrl({ url }: { url: string }) {
-  const { useGLTF } = require("@react-three/drei") as typeof import("@react-three/drei");
   const gltf = useGLTF(url);
   return <primitive object={gltf.scene} />;
 }
