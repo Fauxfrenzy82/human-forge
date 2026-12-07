@@ -17,7 +17,7 @@ class SubjectInput(BaseModel):
 class EvidenceValue(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=120)
-    value: float | str | None = Field(allow_inf_nan=False)
+    value: float | str | None
     unit: str | None = Field(default=None, max_length=20)
     evidence_class: EvidenceClass
     confidence: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
