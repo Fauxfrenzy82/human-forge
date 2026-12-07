@@ -13,6 +13,7 @@ export default function Home() {
   const [sex, setSex] = useState("unspecified");
   const [style, setStyle] = useState("realistic-proxy");
   const [notes, setNotes] = useState("");
+  const [consentConfirmed, setConsentConfirmed] = useState(false);
   const [measurements, setMeasurements] = useState<Record<string,string>>({});
   const measurementFields = [["shoulder_width_cm","Shoulder width"],["chest_circumference_cm","Chest circumference"],["waist_circumference_cm","Waist circumference"],["hip_circumference_cm","Hip circumference"],["hip_width_cm","Hip width"],["inseam_cm","Inseam"],["hand_length_cm","Hand length"],["foot_length_cm","Foot length"]];
   const [busy, setBusy] = useState(false);
@@ -21,7 +22,7 @@ export default function Home() {
   const [drag, setDrag] = useState(false);
   const totalBytes = useMemo(() => files.reduce((n,f)=>n+f.size,0), [files]);
   const totalSize = (totalBytes/1024/1024).toFixed(1);
-  const canSubmit = Number(height) >= 30 && Number(height) <= 250 && files.length > 0 && totalBytes <= 80 * 1024 * 1024 && !busy;
+  const canSubmit = Number(height) >= 30 && Number(height) <= 250 && files.length > 0 && totalBytes <= 80 * 1024 * 1024 && consentConfirmed && !busy;
 
   useEffect(() => {
     if (!API) return;
@@ -46,7 +47,7 @@ export default function Home() {
     try {
       const form = new FormData();
       form.append("height_cm", height); form.append("age_band", age); form.append("sex", sex);
-      form.append("style", style); form.append("notes", notes);
+      form.append("style", style); form.append("notes", notes); form.append("consent_confirmed", String(consentConfirmed));
       form.append("measurements_json", JSON.stringify(Object.fromEntries(Object.entries(measurements).filter(([,v])=>v.trim()!=="").map(([k,v])=>[k,Number(v)]))));
       files.forEach(f => form.append("images", f));
       const response = await fetch(`${API}/v1/projects/reconstruct`, { method: "POST", body: form });
@@ -122,6 +123,7 @@ export default function Home() {
           <label><span className="label">Clothing / pose / camera notes</span><textarea className="field min-h-[90px] resize-y" maxLength={4000} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Optional: hoodie, trousers, standing pose, camera angle, lens details, occluded regions..."/></label>
           <button disabled={!canSubmit} onClick={generate} className="btn btn-primary w-full flex justify-center items-center gap-2">{busy?<><Activity size={16} className="animate-pulse"/> Processing evidence…</>:<><ScanLine size={16}/> Build scaled geometry</>}</button>
           {error && <p className="text-sm text-red-300">{error}</p>}
+          <label className="flex items-start gap-2 text-xs text-muted leading-relaxed"><input type="checkbox" checked={consentConfirmed} onChange={e=>setConsentConfirmed(e.target.checked)} className="mt-0.5 accent-[#a7d7ca]"/><span>I confirm that I am the person shown or have permission from every person shown to upload and process these photographs.</span></label>
           <div className="text-[11px] text-muted leading-relaxed flex gap-2"><ShieldAlert size={15} className="shrink-0 mt-0.5"/> Photographs are sensitive data. Upload only images you have permission to use. This prototype does not perform hidden-anatomy recovery.</div>
         </section>
         <section className="space-y-5">
