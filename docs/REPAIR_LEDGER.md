@@ -67,7 +67,7 @@ These are not cosmetic tasks and must not be represented as completed:
 
 ## Deployment gate
 
-Render Blueprint provisioning returned need_payment_info. No HumanForge service or persistent disk was created. The branch now defines both the Render static interface and Docker API service. Do not mark deployment complete until the account billing prerequisite is resolved, the plan is reviewed and approved, both Render resources are live, the API reaches healthy readiness, and the frontend completes a live upload → pose → image-derived measurement → geometry → report → download → delete test.
+Render Blueprint provisioning returned need_payment_info. The Render static interface is provisioned and live at https://humanforge-web.onrender.com; the Docker API service and persistent disk are not yet created. The branch Blueprint defines both resources and adopts the existing static site. Do not mark deployment complete until the account billing prerequisite is resolved, the plan is reviewed and approved, the API reaches healthy readiness, the Blueprint-applied security headers and service-to-service API URL are verified, and the frontend completes a live upload → pose → image-derived measurement → geometry → report → download → delete test.
 
 ## Quality gate
 
