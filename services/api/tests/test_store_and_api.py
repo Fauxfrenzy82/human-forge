@@ -4,6 +4,14 @@ from pathlib import Path
 from unittest.mock import patch
 
 class StoreTests(unittest.TestCase):
+    def test_evidence_schema_allows_uncalibrated_confidence(self):
+        from app.schemas import EvidenceValue, SubjectInput
+        subject = SubjectInput(height_cm=170, age_band="18-29")
+        evidence = EvidenceValue(name="shoulder_width", value=.4, unit="m",
+            evidence_class="inferred", confidence=None, provenance="generic prior")
+        self.assertEqual(subject.height_cm,170)
+        self.assertIsNone(evidence.confidence)
+
     def test_project_token_authorization_and_deletion(self):
         with tempfile.TemporaryDirectory() as tmp:
             with patch("app.store.DATABASE_PATH", Path(tmp) / "test.sqlite3"):
