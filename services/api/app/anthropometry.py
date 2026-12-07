@@ -28,10 +28,36 @@ def baseline_dimensions(height_m: float, supplied_cm: dict[str, float] | None = 
     supplied_cm = supplied_cm or {}
     image_estimates_cm = image_estimates_cm or {}
     dimensions = []
-    vertical_keys = {"head_height", "neck_length", "torso_length", "pelvis_height", "thigh_length", "lower_leg_length"}
-    vertical_total = sum(RATIOS[name] for name in vertical_keys)
-    for name, raw_ratio in RATIOS.items():
-        ratio = raw_ratio / vertical_total if name in vertical_keys else raw_ratio
+    vertical_keys = ("head_height", "neck_length", "torso_length", "pelvis_height", "thigh_length", "lower_leg_length")
+    candidates = {}
+    for name in vertical_keys:
+        estimate = image_estimates_cm.get(name)
+        candidates[name] = estimate["value_cm"] / 100.0 if estimate else height_m * RATIOS[name]
+    if "inseam_cm" in supplied_cm:
+        inseam_m = supplied_cm["inseam_cm"] / 100.0
+        if inseam_m >= height_m:
+            raise ValueError("Inseam must be shorter than stature.")
+        candidates["thigh_length"] = inseam_m * .52
+        candidates["lower_leg_length"] = inseam_m * .48
+        remaining = height_m - inseam_m
+        upper_keys = ("head_height", "neck_length", "torso_length", "pelvis_height")
+        factor = remaining / sum(candidates[name] for name in upper_keys)
+        for name in upper_keys:
+            candidates[name] *= factor
+    else:
+        factor = height_m / sum(candidates.values())
+        for name in vertical_keys:
+            candidates[name] *= factor
+    for name in vertical_keys:
+        estimate = image_estimates_cm.get(name)
+        if estimate:
+            provenance = f"image-derived 2D estimate; visibility score {estimate.get('visibility_score')}; {estimate.get('provenance','camera calibration absent')}"
+        else:
+            provenance = f"generic stature ratio prior ({RATIOS[name]:.3f}); normalized to supplied stature"
+        dimensions.append(Dimension(name, candidates[name], "inferred", None, provenance))
+    for name, ratio in RATIOS.items():
+        if name in vertical_keys:
+            continue
         key = next((key for key, target in ALIASES.items() if target == name and key in supplied_cm), None)
         if key:
             dimensions.append(Dimension(name, supplied_cm[key] / 100.0, "supplied", 1.0, f"user-entered measurement: {key}"))
