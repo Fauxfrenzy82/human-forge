@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Upload, ScanLine, Ruler, ShieldAlert, FileDown, ImagePlus, Activity } from "lucide-react";
 const ModelViewer = dynamic(() => import("../components/ModelViewer"), { ssr: false });
@@ -19,8 +19,25 @@ export default function Home() {
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(false);
-  const canSubmit = Number(height) > 0 && files.length > 0 && !busy;
+  const canSubmit = Number(height) >= 30 && Number(height) <= 250 && files.length > 0 && Number(totalSize) <= 80 && !busy;
   const totalSize = useMemo(() => (files.reduce((n,f)=>n+f.size,0)/1024/1024).toFixed(1), [files]);
+
+  useEffect(() => {
+    if (!API) return;
+    const saved = sessionStorage.getItem("humanforge:last-project");
+    if (!saved) return;
+    try {
+      const { project_id, project_token } = JSON.parse(saved);
+      if (!project_id || !project_token) return;
+      fetch(API + "/v1/projects/" + project_id, { headers: { "X-Project-Token": project_token } })
+        .then(async response => {
+          if (!response.ok) throw new Error("Saved project is no longer available.");
+          return response.json();
+        })
+        .then(data => setResult({ ...data, project_token, mesh_url: "/v1/projects/" + project_id + "/model.glb" }))
+        .catch(() => sessionStorage.removeItem("humanforge:last-project"));
+    } catch { sessionStorage.removeItem("humanforge:last-project"); }
+  }, []);
 
   async function generate() {
     if (!API) { setError("The production API URL is not configured. Set NEXT_PUBLIC_API_URL in Vercel."); return; }
@@ -35,6 +52,7 @@ export default function Home() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || "Reconstruction request failed.");
       setResult(data);
+      sessionStorage.setItem("humanforge:last-project", JSON.stringify({ project_id: data.project_id, project_token: data.project_token }));
     } catch (e) { setError(e instanceof Error ? e.message : "Could not reach the HumanForge API."); }
     finally { setBusy(false); }
   }
@@ -50,6 +68,15 @@ export default function Home() {
     const valid = incoming.filter(f => accepted.includes(f.type) && f.size <= 20 * 1024 * 1024);
     setFiles(prev => [...prev, ...valid].slice(0, 8));
   }
+  async function deleteCurrentProject() {
+    if (!result?.project_token) return;
+    const response = await fetch(API + "/v1/projects/" + result.project_id, {
+      method: "DELETE", headers: { "X-Project-Token": result.project_token }
+    });
+    if (!response.ok) { setError("Project deletion failed."); return; }
+    sessionStorage.removeItem("humanforge:last-project");
+    setResult(null);
+  }
   async function downloadAsset(path: string, filename: string) {
     if (!result?.project_token) return;
     try {
@@ -59,7 +86,7 @@ export default function Home() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url; link.download = filename; link.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not download the asset."); }
   }
 
@@ -98,7 +125,7 @@ export default function Home() {
           <div className="grid md:grid-cols-3 gap-3">
             {[["Scale anchor",height+" cm","User supplied"],["Image evidence",String(files.length),"Uploaded"],["Geometry state",result?"Generated":"Awaiting input",result?"CPU proxy":"Not generated"]].map(([a,b,c])=><div className="panel p-4" key={a}><div className="smallcaps">{a}</div><div className="text-xl font-semibold mt-2">{b}</div><div className="text-xs text-muted mt-1">{c}</div></div>)}
           </div>
-          {result && <div className="panel p-5 space-y-4"><div className="flex items-center justify-between"><div><div className="smallcaps">03 / Reconstruction report</div><h3 className="font-semibold mt-1">Evidence and generated assets</h3></div><div className="flex gap-2"><button className="btn btn-secondary flex items-center gap-2 text-sm" onClick={()=>downloadAsset(`/v1/projects/${result.project_id}/blueprint.svg`,"humanforge-measurement-sheet.svg")}>Blueprint SVG</button><button className="btn btn-secondary flex items-center gap-2 text-sm" onClick={()=>downloadAsset(`/v1/projects/${result.project_id}/model.glb`,"humanforge-proxy.glb")}><FileDown size={15}/> GLB</button></div></div>
+          {result && <div className="panel p-5 space-y-4"><div className="flex items-center justify-between"><div><div className="smallcaps">03 / Reconstruction report</div><h3 className="font-semibold mt-1">Evidence and generated assets</h3></div><div className="flex flex-wrap gap-2"><button className="btn btn-secondary text-sm" onClick={deleteCurrentProject}>Delete project</button><button className="btn btn-secondary flex items-center gap-2 text-sm" onClick={()=>downloadAsset(`/v1/projects/${result.project_id}/blueprint.svg`,"humanforge-measurement-sheet.svg")}>Blueprint SVG</button><button className="btn btn-secondary flex items-center gap-2 text-sm" onClick={()=>downloadAsset(`/v1/projects/${result.project_id}/model.glb`,"humanforge-proxy.glb")}><FileDown size={15}/> GLB</button></div></div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{Object.entries(result.evidence_summary).map(([k,v])=><div className="bg-[#11151a] p-3 rounded-lg" key={k}><div className="text-xl font-semibold">{v}</div><div className="text-xs text-muted capitalize">{k}</div></div>)}</div>
             <div className="text-xs text-muted">Project ID: {result.project_id} · Status: {result.status}</div>
             {result.warnings.map((w,i)=><p key={i} className="text-xs text-amber-200 bg-amber-950/30 p-3 rounded-lg">{w}</p>)}
