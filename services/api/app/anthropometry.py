@@ -60,7 +60,7 @@ def baseline_dimensions(height_m: float, supplied_cm: dict[str, float] | None = 
             continue
         key = next((key for key, target in ALIASES.items() if target == name and key in supplied_cm), None)
         if key:
-            dimensions.append(Dimension(name, supplied_cm[key] / 100.0, "supplied", 1.0, f"user-entered measurement: {key}"))
+            dimensions.append(Dimension(name, supplied_cm[key] / 100.0, "supplied", None, f"user-entered measurement: {key}"))
         elif name in image_estimates_cm:
             estimate = image_estimates_cm[name]
             dimensions.append(Dimension(name, estimate["value_cm"] / 100.0, "inferred", None,
@@ -68,7 +68,7 @@ def baseline_dimensions(height_m: float, supplied_cm: dict[str, float] | None = 
         else:
             dimensions.append(Dimension(name, height_m * ratio, "inferred", None, f"generic stature ratio prior ({ratio:.3f}); not calibrated to this subject"))
     if "inseam_cm" in supplied_cm:
-        dimensions.append(Dimension("inseam", supplied_cm["inseam_cm"] / 100.0, "supplied", 1.0, "user-entered measurement: inseam_cm"))
+        dimensions.append(Dimension("inseam", supplied_cm["inseam_cm"] / 100.0, "supplied", None, "user-entered measurement: inseam_cm"))
     return dimensions
 
 def validate_height(height_cm: float) -> float:
