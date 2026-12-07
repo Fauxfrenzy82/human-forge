@@ -1,0 +1,55 @@
+"""CPU-only 2D human pose landmark extraction using MediaPipe Pose.
+
+These landmarks are model inferences, not ground-truth measurements or 3D anatomy.
+"""
+from pathlib import Path
+import logging
+import numpy as np
+from PIL import Image, ImageOps
+
+logger = logging.getLogger("humanforge.pose")
+
+def analyze_pose(image_path: Path) -> dict:
+    try:
+        import mediapipe as mp
+    except ImportError:
+        return {"status":"unavailable","reason":"mediapipe_dependency_missing","landmarks":[]}
+    try:
+        with Image.open(image_path) as source:
+            image = ImageOps.exif_transpose(source).convert("RGB")
+            width, height = image.size
+            pixels = np.asarray(image)
+        pose_api = mp.solutions.pose
+        with pose_api.Pose(
+            static_image_mode=True,
+            model_complexity=1,
+            enable_segmentation=False,
+            min_detection_confidence=0.5,
+        ) as estimator:
+            result = estimator.process(pixels)
+        if not result.pose_landmarks:
+            return {"status":"no_pose_detected","image_width":width,"image_height":height,"landmarks":[]}
+        landmarks = []
+        for index, point in enumerate(result.pose_landmarks.landmark):
+            name = pose_api.PoseLandmark(index).name.lower()
+            landmarks.append({
+                "name":name,
+                "x_normalized":round(float(point.x),6),
+                "y_normalized":round(float(point.y),6),
+                "z_relative":round(float(point.z),6),
+                "visibility":round(float(point.visibility),5),
+                "evidence_class":"inferred",
+                "provenance":"MediaPipe Pose 2D image landmark inference; not calibrated 3D geometry",
+            })
+        return {
+            "status":"pose_detected",
+            "model":"MediaPipe Pose",
+            "model_complexity":1,
+            "image_width":width,
+            "image_height":height,
+            "landmark_count":len(landmarks),
+            "landmarks":landmarks,
+        }
+    except Exception:
+        logger.exception("pose_inference_failed image=%s", image_path.name)
+        return {"status":"inference_error","landmarks":[]}
