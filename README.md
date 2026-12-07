@@ -49,7 +49,7 @@ Set NEXT_PUBLIC_API_URL=http://localhost:8000 in .env.local.
 
 ## Deployment configuration
 
-The root render.yaml defines both the Render-hosted web interface and API, plus the API persistent disk, upload limits and readiness check. The web interface is exported as a static site and served by Render. Its production API origin defaults to https://humanforge-api.onrender.com; if the Render API hostname changes, update the API origin in apps/web/app/page.tsx and the exact CORS_ORIGINS value in render.yaml, then rebuild and redeploy. Do not use a wildcard.
+The root render.yaml defines both the Render-hosted web interface and API, plus the API persistent disk, upload limits and readiness check. The web interface is exported as a static site and served by Render. Its NEXT_PUBLIC_API_URL is wired to the API service's RENDER_EXTERNAL_URL through a Blueprint service reference, so the API hostname is not hardcoded. Set CORS_ORIGINS to the exact HTTPS URL Render assigns to the static site during the first Blueprint sync; do not use a wildcard.
 
 The persistent disk stores SQLite metadata, encrypted uploaded images, the generated GLB and the verified pose model asset. This is intentionally single-instance; do not add multiple API instances while using SQLite and local disk. Horizontal scaling requires managed PostgreSQL and private object storage.
 
