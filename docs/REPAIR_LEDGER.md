@@ -36,6 +36,7 @@ This ledger tracks the audit findings against the rebuild branch. A code change 
 | HF-028 | MediaPipe Tasks native binding lacked GLES runtime libraries in CI | Added GLES/EGL/GL system packages to CI and the production Docker image; switched Render Blueprint to Docker runtime | Python pose smoke test passes with system libraries; production Docker build is an explicit CI gate |
 | HF-029 | Photograph permission was only described in UI copy | Added mandatory UI confirmation and server-side consent validation; direct API calls without confirmation are rejected | Project lifecycle integration test verifies rejection without consent |
 | HF-030 | CPU inference could be saturated by concurrent uploads on a small instance | Added a configurable semaphore with a short queue timeout and explicit 503/Retry-After response; Render defaults to one active reconstruction | Backend CI and production load test required |
+| HF-031 | Stature-scaled image estimates applied the coordinate scale twice, suppressing otherwise valid dimensions | Convert the already-normalized landmark distance fraction directly to centimetres using supplied stature; retain pixel-space correction for non-square images | 2D width-invariance regression test and backend suite on latest commit |
 
 ## Known scientific limitations
 
