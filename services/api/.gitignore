@@ -1,0 +1,5 @@
+uploads/*
+!uploads/.gitkeep
+.venv/
+__pycache__/
+.pytest_cache/
