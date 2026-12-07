@@ -71,7 +71,7 @@ def _read_image(source: Path | bytes):
         image = Image.open(source)
     with image:
         oriented = ImageOps.exif_transpose(image).convert("RGB")
-        return np.asarray(oriented), oriented.size
+        return np.asarray(oriented,dtype=np.uint8).copy(), oriented.size
 
 def analyze_poses(image_paths: list[Path]) -> list[dict]:
     try:
