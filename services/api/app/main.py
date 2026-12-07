@@ -185,7 +185,7 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
           "validation":{"mesh":mesh_validation,"measurement_warnings":consistency},
           "pipeline":{"image_validation":"passed","image_landmark_detection":"completed" if any(p.get("status")=="pose_detected" for p in pose_results) else "inference_error" if any(p.get("status") in {"inference_error","unavailable"} for p in pose_results) else "no_pose_detected","image_measurement_estimation":"completed" if image_estimates else "no_usable_measurements","camera_calibration":"not_performed","multi_view_reconstruction":"not_performed","geometry_generation":"passed","mesh_validation":"basic_geometric_integrity"},
           "warnings":[
-            "Image-derived segment estimates influence proxy geometry when usable landmarks exist; they remain approximate 2D ratios without camera calibration or multi-view triangulation.",
+            "Image-derived segment estimates prefer model-relative 3D pose distances (2D fallback) and influence proxy geometry; they are not camera-calibrated or triangulated across views.",
             "The GLB is a generic parametric proxy, not a person-specific continuous-surface scan reconstruction.",
             "Age band, anatomical configuration and output style are metadata only; no learned age/style morphology model is connected.",
             "Unknown anatomical regions have not been exhaustively inventoried; unknown count is intentionally null rather than fabricated.",
