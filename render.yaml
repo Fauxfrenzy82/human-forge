@@ -54,3 +54,15 @@ services:
       - path: /*
         name: Strict-Transport-Security
         value: max-age=63072000; includeSubDomains; preload
+
+static_sites:
+  - name: humanforge-web
+    rootDir: apps/web
+    buildCommand: npm ci && npm run build
+    publishPath: out
+    envVars:
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          type: web
+          name: humanforge-api
+          property: host
