@@ -18,7 +18,7 @@ This runbook is the final external provisioning sequence. The code branch is pre
 
 - GET /health/live must return a live response.
 - GET /health/ready must report database and persistent storage readiness.
-- The first pose request downloads the pinned Pose Landmarker Lite task file into DATA_DIR; its byte count and SHA-256 are checked before inference.
+- The Docker build downloads the pinned Pose Landmarker Lite task file, checks its byte count and SHA-256, and bakes it into the image. Startup verifies the baked asset before the API becomes ready.
 - Confirm the service logs do not contain encryption-key values, uploaded image content, or project tokens.
 
 ## 3. Connect Vercel
