@@ -168,7 +168,14 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
           "evidence_summary":{"supplied":1+len(supplied),"observed":len(records),"derived":0,"inferred":sum(d.evidence_class=="inferred" for d in dimensions),"unknown":None},
           "validation":{"mesh":mesh_validation,"measurement_warnings":consistency},
           "pipeline":{"image_validation":"passed","image_landmark_detection":"completed" if any(p.get("status")=="pose_detected" for p in pose_results) else "inference_error" if any(p.get("status") in {"inference_error","unavailable"} for p in pose_results) else "no_pose_detected","image_measurement_estimation":"completed" if image_estimates else "no_usable_measurements","camera_calibration":"not_performed","multi_view_reconstruction":"not_performed","geometry_generation":"passed","mesh_validation":"basic_geometric_integrity"},
-          "warnings":["Image-derived segment estimates now influence proxy geometry, but they remain approximate 2D ratios without camera calibration or multi-view triangulation.","The GLB is a generic stature-scaled proxy, not a person-specific scan reconstruction.","Age band, anatomical configuration and output style are metadata only; no learned morphology model is connected.","Unknown anatomical regions have not been exhaustively inventoried; unknown count is intentionally null rather than fabricated."]}
+          "warnings":[
+            "Image-derived segment estimates influence proxy geometry when usable landmarks exist; they remain approximate 2D ratios without camera calibration or multi-view triangulation.",
+            "The GLB is a generic parametric proxy, not a person-specific continuous-surface scan reconstruction.",
+            "Age band, anatomical configuration and output style are metadata only; no learned age/style morphology model is connected.",
+            "Unknown anatomical regions have not been exhaustively inventoried; unknown count is intentionally null rather than fabricated.",
+          ] + (["Pose model inference failed or was unavailable; image-derived measurements were not produced."] if any(p.get("status") in {"inference_error","unavailable"} for p in pose_results) else [])
+            + (["No usable full-body pose was detected; generic priors were used where measurements were not supplied."] if pose_results and not any(p.get("status")=="pose_detected" for p in pose_results) else [])
+            + (["Pose landmarks were detected, but no usable image-derived dimensions passed the quality checks."] if any(p.get("status")=="pose_detected" for p in pose_results) and not image_estimates else [])}
         token,token_hash=issue_project_token()
         save_project(project_id,token_hash,report)
         logger.info("project_created id=%s images=%d bytes=%d",project_id,len(records),total)
