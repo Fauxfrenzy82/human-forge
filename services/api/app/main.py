@@ -7,6 +7,7 @@ from PIL import Image, UnidentifiedImageError
 from .config import UPLOAD_DIR, MAX_UPLOAD_MB, MAX_IMAGES, CORS_ORIGINS
 from .anthropometry import baseline_dimensions, validate_height
 from .geometry import build_proxy
+from .blueprint import build_blueprint_svg
 
 app=FastAPI(title="HumanForge API",version="0.1.0",description="Evidence-aware CPU geometry foundation.")
 app.add_middleware(CORSMiddleware,allow_origins=CORS_ORIGINS,allow_credentials=False,allow_methods=["GET","POST"],allow_headers=["*"])
@@ -73,6 +74,17 @@ def get_project(project_id:str):
     path=UPLOAD_DIR/project_id/"report.json"
     if not path.exists(): raise HTTPException(404,"Project not found.")
     return json.loads(path.read_text())
+
+@app.get("/v1/projects/{project_id}/blueprint.svg")
+def get_blueprint(project_id:str):
+    folder=UPLOAD_DIR/project_id
+    report_path=folder/"report.json"
+    if not report_path.exists(): raise HTTPException(404,"Project not found.")
+    report=json.loads(report_path.read_text())
+    subject=report["subject"]
+    svg=build_blueprint_svg(subject["height_cm"],subject.get("supplied_measurements_cm",{}))
+    from fastapi.responses import Response
+    return Response(content=svg,media_type="image/svg+xml",headers={"Content-Disposition":"attachment; filename=humanforge-measurement-sheet.svg"})
 
 @app.get("/v1/projects/{project_id}/model.glb")
 def get_model(project_id:str):
