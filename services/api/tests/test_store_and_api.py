@@ -58,11 +58,18 @@ class StoreTests(unittest.TestCase):
         total = sum(dims[name] for name in ("head_height","neck_length","torso_length","pelvis_height","thigh_length","lower_leg_length"))
         self.assertAlmostEqual(total, 1.7, places=9)
 
-    def test_geometry_passes_basic_integrity_validation(self):
-        from app.geometry import build_proxy, validate_scene
-        result = validate_scene(build_proxy(1.7), 1.7)
+    def test_geometry_and_glb_round_trip_pass_integrity_validation(self):
+        from app.geometry import build_proxy, validate_scene, validate_exported_glb
+        scene = build_proxy(1.7)
+        result = validate_scene(scene, 1.7)
         self.assertEqual(result["validation"], "basic_geometric_integrity")
         self.assertGreater(result["mesh_count"], 0)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "test.glb"
+            scene.export(path)
+            exported = validate_exported_glb(path, 1.7)
+            self.assertEqual(exported["validation"], "basic_geometric_integrity")
+            self.assertAlmostEqual(exported["height_m"], 1.7, delta=.03)
 
 if __name__ == "__main__":
     unittest.main()
