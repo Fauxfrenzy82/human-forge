@@ -27,6 +27,13 @@ PROJECT_ID_RE=re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a
 def startup():
     UPLOAD_DIR.mkdir(parents=True,exist_ok=True)
     initialize_store()
+    registered=set(list_project_ids())
+    for path in UPLOAD_DIR.iterdir():
+        if path.is_dir() and path.name not in registered:
+            shutil.rmtree(path,ignore_errors=True)
+    for project_id in registered:
+        if not (UPLOAD_DIR/project_id).is_dir():
+            delete_project(project_id)
 
 @app.get("/")
 def root():
