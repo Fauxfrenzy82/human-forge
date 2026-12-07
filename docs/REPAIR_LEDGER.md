@@ -16,7 +16,7 @@ This ledger tracks the audit findings against the rebuild branch. A code change 
 | HF-008 | Partial project artifacts could survive failed processing | Project folder cleanup and DB-row cleanup on generation failure | API implementation |
 | HF-009 | Inseam accepted but unused | Supplied inseam controls thigh/shin split and is validated against stature | Regression tests |
 | HF-010 | Vertical ratios summed beyond stature | Vertical chain normalized; supplied inseam reserves its exact share of stature | Regression tests |
-| HF-011 | Generic proportions were not influenced by photographs | MediaPipe Pose Lite landmarks yield approximate stature-scaled 2D segment estimates that influence proxy dimensions | Synthetic landmark tests and pose smoke test |
+| HF-011 | Generic proportions were not influenced by photographs | MediaPipe Pose Landmarker Lite world landmarks (2D fallback) yield approximate stature-scaled segment estimates that influence proxy dimensions | Synthetic landmark tests and pose smoke test |
 | HF-012 | Image confidence was fabricated | Generic priors and image-derived dimensions have null calibrated confidence; image visibility is reported separately | Report schema and tests |
 | HF-013 | GLB export was only checked for file existence | Reload exported GLB and validate bounds and mesh integrity | GLB round-trip regression test |
 | HF-014 | Blueprint clipped tall subjects | Adaptive sheet scale and page-fit logic | Blueprint tests |
