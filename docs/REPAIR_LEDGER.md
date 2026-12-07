@@ -6,7 +6,7 @@ This ledger tracks the audit findings against the rebuild branch. A code change 
 
 | ID | Original finding | Repair | Verification |
 |---|---|---|---|
-| HF-001 | Production frontend silently fell back to localhost | Production interface defaults to the Render API origin; local development alone uses localhost | Frontend CI; Render static-site deployment pending |
+| HF-001 | Production frontend silently fell back to localhost | Production interface reads the Render API origin from NEXT_PUBLIC_API_URL; local development alone uses localhost | Frontend CI passed; Render static site is live at https://humanforge-web.onrender.com; API integration awaits backend provisioning |
 | HF-002 | Frontend/API assets had no project authorization | Random project bearer token, SHA-256 token hash, token-authenticated report/model/blueprint/delete | Store tests and frontend wiring |
 | HF-003 | No project metadata persistence | SQLite project store on configured persistent data path | Store create/read/delete tests |
 | HF-004 | No durable Render disk declaration | Persistent disk and readiness health check added to Render Blueprint | Blueprint planning attempted; blocked by account billing prerequisite |
