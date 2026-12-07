@@ -10,6 +10,8 @@ on:
     paths:
       - "apps/web/**"
       - ".github/workflows/web-checks.yml"
+permissions:
+  contents: write
 jobs:
   web:
     runs-on: ubuntu-latest
@@ -22,6 +24,16 @@ jobs:
         with:
           node-version: "20"
       - run: npm install --no-audit --no-fund
+      - name: Commit generated lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(web): commit npm dependency lockfile"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
+      - run: npm ci --no-audit --no-fund
       - uses: actions/upload-artifact@v4
         with:
           name: humanforge-web-package-lock
