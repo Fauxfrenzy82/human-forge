@@ -8,7 +8,7 @@ For image i, the observation model is I_i = R(G, M, L, C_i, P_i) + noise. Geomet
 
 The CPU pipeline uses MediaPipe Pose in static-image mode. It returns up to 33 normalized body landmarks per image, with normalized x/y coordinates, relative z, and model visibility. These are 2D image-space inferences. The visibility value is not a calibrated probability of anatomical correctness, and relative z is not metric depth.
 
-The adapter does not estimate camera intrinsics/extrinsics, match landmarks across views, triangulate 3D joints, or deform the generated mesh. A detected landmark remains an inferred image observation rather than a 3D anatomical measurement.
+The adapter feeds normalized 2D landmark distances into rough stature-scaled segment estimates (shoulder/hip width, torso, thighs, lower legs, arms and feet). Explicit user measurements override image estimates; image estimates override generic ratio priors. Vertical segment estimates are renormalized to the supplied stature, with supplied inseam fixing the thigh/shin total. These estimates influence the proxy but remain approximate. The adapter does not estimate camera intrinsics/extrinsics, identify view orientation, match landmarks across views, triangulate 3D joints, or deform a continuous surface. A detected landmark remains an inferred image observation rather than a 3D anatomical measurement.
 
 ## Evidence classes
 
