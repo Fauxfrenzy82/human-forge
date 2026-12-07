@@ -24,6 +24,24 @@ class StoreTests(unittest.TestCase):
         self.assertAlmostEqual(dims["inseam"].value_m, .8)
         self.assertEqual(dims["inseam"].evidence_class, "supplied")
 
+    def test_image_estimates_are_normalized_to_stature(self):
+        from app.anthropometry import baseline_dimensions
+        estimates = {
+            "torso_length":{"value_cm":62,"visibility_score":.5},
+            "thigh_length":{"value_cm":50,"visibility_score":.5},
+            "lower_leg_length":{"value_cm":48,"visibility_score":.5},
+        }
+        dims = {d.name:d.value_m for d in baseline_dimensions(1.8,{},estimates)}
+        total = sum(dims[name] for name in ("head_height","neck_length","torso_length","pelvis_height","thigh_length","lower_leg_length"))
+        self.assertAlmostEqual(total,1.8,places=9)
+
+    def test_inseam_keeps_vertical_chain_consistent(self):
+        from app.anthropometry import baseline_dimensions
+        dims = {d.name:d.value_m for d in baseline_dimensions(1.8,{"inseam_cm":82})}
+        total = sum(dims[name] for name in ("head_height","neck_length","torso_length","pelvis_height","thigh_length","lower_leg_length"))
+        self.assertAlmostEqual(total,1.8,places=9)
+        self.assertAlmostEqual(dims["thigh_length"]+dims["lower_leg_length"],.82,places=9)
+
     def test_user_measurement_overrides_image_estimate(self):
         from app.anthropometry import baseline_dimensions
         estimates = {"shoulder_width":{"value_cm":39.0,"visibility_score":0.55,"provenance":"synthetic test"}}
