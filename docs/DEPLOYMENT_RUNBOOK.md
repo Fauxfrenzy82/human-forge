@@ -32,9 +32,9 @@ This runbook is the final external provisioning sequence. The code branch is pre
 
 Use a consenting test subject and non-sensitive sample photographs.
 
-1. Upload front/side/rear images within the configured limits.
+1. Confirm the photograph permission statement, then upload front/side/rear images within the configured limits.
 2. Confirm the API reports per-image pose status and explicit warnings where a pose is not detected.
-3. Confirm image-derived estimates list their provenance and remain marked inferred.
+3. Confirm image-derived estimates list their provenance and remain marked inferred; test both portrait and landscape photographs.
 4. Confirm supplied measurements override image estimates and the vertical segment chain sums to supplied stature.
 5. Download the GLB and open it in the viewer.
 6. Download the SVG blueprint and JSON report.
