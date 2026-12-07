@@ -68,10 +68,14 @@ def estimate_body_measurements(pose_results: list[dict], height_cm: float) -> di
             names=arm_names+["nose","left_ankle","right_ankle"]
             add("upper_arm_length",sum(upper_arm_samples)/len(upper_arm_samples),names)
             add("forearm_length",sum(forearm_samples)/len(forearm_samples),names)
+        foot_samples=[]; foot_names=[]
         for side in ("left","right"):
             names=[f"{side}_heel",f"{side}_foot_index"]
             if all(name in p and p[name].get("visibility",0)>=.35 for name in names):
-                add("foot_length",_distance((p[names[0]]["x_normalized"],p[names[0]]["y_normalized"]),(p[names[1]]["x_normalized"],p[names[1]]["y_normalized"]))/height_span,names+["nose","left_ankle","right_ankle"])
+                foot_samples.append(_distance((p[names[0]]["x_normalized"],p[names[0]]["y_normalized"]),(p[names[1]]["x_normalized"],p[names[1]]["y_normalized"]))/height_span)
+                foot_names.extend(names)
+        if foot_samples:
+            add("foot_length",sum(foot_samples)/len(foot_samples),foot_names+["nose","left_ankle","right_ankle"])
         per_image.append(estimates)
     names=set().union(*(set(x) for x in per_image)) if per_image else set()
     combined={}
