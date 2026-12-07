@@ -145,6 +145,6 @@ export default function Home() {
         </section>
       </div>
     </section>
-    <footer className="border-t border-line px-5 md:px-10 py-5 text-xs text-muted flex justify-between"><span>HUMANFORGE / evidence before inference</span><span>Prototype 0.1 · SI units</span></footer>
+    <footer className="border-t border-line px-5 md:px-10 py-5 text-xs text-muted flex justify-between"><span>HUMANFORGE / evidence before inference</span><span>Build 0.2 · SI units</span></footer>
   </main>;
 }
