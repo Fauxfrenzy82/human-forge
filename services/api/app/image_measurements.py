@@ -7,6 +7,12 @@ sources of error. They are not calibrated 3D measurements.
 from math import hypot
 from statistics import median
 
+MAX_STATURE_RATIOS = {
+    "shoulder_width":.55, "hip_width":.55, "torso_length":.55,
+    "thigh_length":.42, "lower_leg_length":.42,
+    "upper_arm_length":.32, "forearm_length":.30, "foot_length":.22,
+}
+
 def _mid(a, b):
     return ((a["x_normalized"] + b["x_normalized"]) / 2,
             (a["y_normalized"] + b["y_normalized"]) / 2)
@@ -42,7 +48,7 @@ def estimate_body_measurements(pose_results: list[dict], height_cm: float) -> di
         def add(name, pixel_fraction, names):
             visibility_score = min(.65, max(0.0, vis(names) * .65))
             value = pixel_fraction * scale
-            maximum = height_cm * (.55 if name in {"shoulder_width","hip_width"} else .8)
+            maximum = height_cm * MAX_STATURE_RATIOS.get(name,.4)
             if 1.0 <= value <= maximum and visibility_score >= .35:
                 estimates[name] = {"value_cm":round(value,2),"visibility_score":round(visibility_score,3)}
         add("shoulder_width",abs(p["left_shoulder"]["x_normalized"]-p["right_shoulder"]["x_normalized"])/height_span,
