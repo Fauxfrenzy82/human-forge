@@ -69,10 +69,11 @@ API tests:
 
 Web checks:
     cd apps/web
-    npm install
+    npm ci
+    npm run lint
     npx tsc --noEmit
     npm run build
 
 GitHub Actions runs the API test suite on the rebuild branch and main. The web workflow separately runs TypeScript and production-build checks.
 
-See docs/TECHNICAL_FOUNDATION.md for the inverse-problem assumptions and validation requirements.
+See docs/TECHNICAL_FOUNDATION.md for the inverse-problem assumptions and validation requirements, and docs/REPAIR_LEDGER.md for the audit-to-repair status ledger.
