@@ -85,7 +85,7 @@ async def _store_upload(upload,destination,remaining,index):
                 if width<64 or height<64 or width*height>MAX_IMAGE_PIXELS:
                     raise HTTPException(413,"Image dimensions are outside the permitted range.")
                 image.verify()
-        except (UnidentifiedImageError,OSError) as exc:
+        except (UnidentifiedImageError,Image.DecompressionBombError,OSError) as exc:
             raise HTTPException(415,"Upload is not a valid image.") from exc
         final=destination/f"evidence_{index}.{formats[fmt]}"
         os.replace(temp,final)
@@ -131,7 +131,7 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
     except HTTPException:
         shutil.rmtree(folder,ignore_errors=True); raise
     except Exception:
-        shutil.rmtree(folder,ignore_errors=True); logger.exception("generation_failed id=%s",project_id)
+        delete_project(project_id); shutil.rmtree(folder,ignore_errors=True); logger.exception("generation_failed id=%s",project_id)
         raise HTTPException(500,"Project generation failed. No partial project was retained.")
 
 @app.get("/v1/projects/{project_id}")
