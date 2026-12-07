@@ -5,11 +5,27 @@ services:
     rootDir: services/api
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
-    healthCheckPath: /health
+    healthCheckPath: /health/ready
+    disk:
+      name: humanforge-data
+      mountPath: /var/data
+      sizeGB: 10
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
+      - key: APP_ENV
+        value: production
+      - key: DATA_DIR
+        value: /var/data
+      - key: UPLOAD_DIR
+        value: /var/data/uploads
+      - key: DATABASE_PATH
+        value: /var/data/humanforge.sqlite3
       - key: MAX_UPLOAD_MB
         value: 20
+      - key: MAX_TOTAL_UPLOAD_MB
+        value: 80
+      - key: MAX_IMAGES
+        value: 8
       - key: CORS_ORIGINS
         sync: false
