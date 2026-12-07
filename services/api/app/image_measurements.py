@@ -38,11 +38,11 @@ def estimate_body_measurements(pose_results: list[dict], height_cm: float) -> di
         ]
         if any(name not in p or p[name].get("visibility",0) < .35 for name in required):
             continue
-        use_world = all(
-            p[name].get("world_x_m") is not None
-            and p[name].get("world_y_m") is not None
-            and p[name].get("world_z_m") is not None
-            for name in required
+        use_world = bool(p) and all(
+            item.get("world_x_m") is not None
+            and item.get("world_y_m") is not None
+            and item.get("world_z_m") is not None
+            for item in p.values()
         )
         method = "MediaPipe model-relative 3D world landmark distances" if use_world else "MediaPipe normalized 2D image landmark distances"
         point = lambda name: _coords(p[name],use_world)
