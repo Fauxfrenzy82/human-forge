@@ -113,6 +113,8 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
     if len(notes)>4000: raise HTTPException(422,"Notes cannot exceed 4000 characters.")
     if not images or len(images)>MAX_IMAGES: raise HTTPException(422,f"Upload between 1 and {MAX_IMAGES} images.")
     supplied=_parse_measurements(measurements_json)
+    if supplied.get("inseam_cm",0) >= height_cm:
+        raise HTTPException(422,"Inseam must be shorter than stature.")
     project_id=str(uuid.uuid4()); folder=UPLOAD_DIR/project_id; folder.mkdir(parents=True,exist_ok=False)
     records=[]; total=0
     try:
