@@ -1,6 +1,6 @@
 # HumanForge
 
-HumanForge is an evidence-aware human geometry workspace. It ingests consented photographs and known measurements, extracts CPU 2D pose landmarks, builds a stature-scaled parametric proxy, and records the distinction between evidence and inference.
+HumanForge is an evidence-aware human geometry workspace. It ingests consented photographs and known measurements, extracts CPU image-space and model-relative 3D pose landmarks, builds a stature-scaled parametric proxy, and records the distinction between evidence and inference.
 
 ## Implemented in this branch
 
@@ -41,7 +41,7 @@ API:
 
 Web:
     cd apps/web
-    npm install
+    npm ci
     cp .env.example .env.local
     npm run dev
 
@@ -53,7 +53,7 @@ The root render.yaml defines the API, persistent disk, upload limits and readine
 
 Set NEXT_PUBLIC_API_URL to the deployed Render API origin in Vercel Production and Preview environments as appropriate. Do not include a trailing slash. Redeploy after changing it. A production build without this value shows an explicit configuration error rather than silently calling localhost.
 
-The persistent disk stores SQLite metadata and uploaded images. This is intentionally single-instance; do not add multiple API instances while using SQLite and local disk. Horizontal scaling requires managed PostgreSQL and private object storage.
+The persistent disk stores SQLite metadata, encrypted uploaded images, the generated GLB and the verified pose model asset. This is intentionally single-instance; do not add multiple API instances while using SQLite and local disk. Horizontal scaling requires managed PostgreSQL and private object storage.
 
 ## Project access and privacy
 
