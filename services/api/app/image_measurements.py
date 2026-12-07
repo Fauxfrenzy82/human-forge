@@ -1,10 +1,9 @@
-"""Convert 2D pose landmarks into explicitly inferred anthropometric estimates.
+"""Derive stature-scaled body proportions from MediaPipe pose landmarks.
 
-All lengths are scale-anchored by the user-supplied stature. These are rough
-image-space estimates: perspective, pose, camera angle and occlusion remain
-sources of error. They are not calibrated 3D measurements.
+Model-relative 3D world landmarks are preferred. Normalized 2D image landmarks
+are the fallback. Both remain estimates, not scan measurements.
 """
-from math import hypot
+from math import hypot, sqrt
 from statistics import median
 
 MAX_STATURE_RATIOS = {
@@ -13,12 +12,16 @@ MAX_STATURE_RATIOS = {
     "upper_arm_length":.32, "forearm_length":.30, "foot_length":.22,
 }
 
+def _coords(point, use_world):
+    if use_world:
+        return (point["world_x_m"], point["world_y_m"], point["world_z_m"])
+    return (point["x_normalized"], point["y_normalized"])
+
 def _mid(a, b):
-    return ((a["x_normalized"] + b["x_normalized"]) / 2,
-            (a["y_normalized"] + b["y_normalized"]) / 2)
+    return tuple((x+y)/2 for x,y in zip(a,b))
 
 def _distance(a, b):
-    return hypot(a[0] - b[0], a[1] - b[1])
+    return sqrt(sum((x-y)**2 for x,y in zip(a,b)))
 
 def _point_map(result):
     return {item["name"]:item for item in result.get("landmarks", [])}
@@ -35,40 +38,52 @@ def estimate_body_measurements(pose_results: list[dict], height_cm: float) -> di
         ]
         if any(name not in p or p[name].get("visibility",0) < .35 for name in required):
             continue
-        ankles = _mid(p["left_ankle"],p["right_ankle"])
-        shoulders = _mid(p["left_shoulder"],p["right_shoulder"])
-        hips = _mid(p["left_hip"],p["right_hip"])
-        # Nose-to-ankle omits the crown; the factor is a declared rough prior.
-        height_span = abs(p["nose"]["y_normalized"] - ankles[1]) / .92
+        use_world = all(
+            p[name].get("world_x_m") is not None
+            and p[name].get("world_y_m") is not None
+            and p[name].get("world_z_m") is not None
+            for name in required
+        )
+        method = "MediaPipe model-relative 3D world landmark distances" if use_world else "MediaPipe normalized 2D image landmark distances"
+        point = lambda name: _coords(p[name],use_world)
+        ankles = _mid(point("left_ankle"),point("right_ankle"))
+        shoulders = _mid(point("left_shoulder"),point("right_shoulder"))
+        hips = _mid(point("left_hip"),point("right_hip"))
+        # Nose-to-ankle omits the crown; 0.92 is an explicit rough head-top prior.
+        height_span = _distance(point("nose"),ankles) / .92
         if height_span < .2:
             continue
         scale = height_cm / height_span
         vis = lambda names: sum(p[name].get("visibility",0) for name in names) / len(names)
         estimates = {}
-        def add(name, pixel_fraction, names):
+        def add(name, distance_fraction, names):
             visibility_score = min(.65, max(0.0, vis(names) * .65))
-            value = pixel_fraction * scale
+            value = distance_fraction * scale
             maximum = height_cm * MAX_STATURE_RATIOS.get(name,.4)
             if 1.0 <= value <= maximum and visibility_score >= .35:
-                estimates[name] = {"value_cm":round(value,2),"visibility_score":round(visibility_score,3)}
-        add("shoulder_width",abs(p["left_shoulder"]["x_normalized"]-p["right_shoulder"]["x_normalized"])/height_span,
+                estimates[name] = {
+                    "value_cm":round(value,2),
+                    "visibility_score":round(visibility_score,3),
+                    "provenance":method + "; scaled to supplied stature; camera calibration and cross-view triangulation absent",
+                }
+        add("shoulder_width",_distance(point("left_shoulder"),point("right_shoulder"))/height_span,
             ["left_shoulder","right_shoulder","nose","left_ankle","right_ankle"])
-        add("hip_width",abs(p["left_hip"]["x_normalized"]-p["right_hip"]["x_normalized"])/height_span,
+        add("hip_width",_distance(point("left_hip"),point("right_hip"))/height_span,
             ["left_hip","right_hip","nose","left_ankle","right_ankle"])
         add("torso_length",_distance(shoulders,hips)/height_span,
             ["left_shoulder","right_shoulder","left_hip","right_hip"])
-        add("thigh_length",(_distance((p["left_hip"]["x_normalized"],p["left_hip"]["y_normalized"]),(p["left_knee"]["x_normalized"],p["left_knee"]["y_normalized"]))+
-                            _distance((p["right_hip"]["x_normalized"],p["right_hip"]["y_normalized"]),(p["right_knee"]["x_normalized"],p["right_knee"]["y_normalized"])))/2/height_span,
+        add("thigh_length",(_distance(point("left_hip"),point("left_knee"))+
+                            _distance(point("right_hip"),point("right_knee")))/2/height_span,
             ["left_hip","right_hip","left_knee","right_knee"])
-        add("lower_leg_length",(_distance((p["left_knee"]["x_normalized"],p["left_knee"]["y_normalized"]),(p["left_ankle"]["x_normalized"],p["left_ankle"]["y_normalized"]))+
-                                _distance((p["right_knee"]["x_normalized"],p["right_knee"]["y_normalized"]),(p["right_ankle"]["x_normalized"],p["right_ankle"]["y_normalized"])))/2/height_span,
+        add("lower_leg_length",(_distance(point("left_knee"),point("left_ankle"))+
+                                _distance(point("right_knee"),point("right_ankle")))/2/height_span,
             ["left_knee","right_knee","left_ankle","right_ankle"])
         upper_arm_samples=[]; forearm_samples=[]; arm_names=[]
         for side in ("left","right"):
             names=[f"{side}_shoulder",f"{side}_elbow",f"{side}_wrist"]
             if all(name in p and p[name].get("visibility",0)>=.35 for name in names):
-                upper_arm_samples.append(_distance((p[names[0]]["x_normalized"],p[names[0]]["y_normalized"]),(p[names[1]]["x_normalized"],p[names[1]]["y_normalized"]))/height_span)
-                forearm_samples.append(_distance((p[names[1]]["x_normalized"],p[names[1]]["y_normalized"]),(p[names[2]]["x_normalized"],p[names[2]]["y_normalized"]))/height_span)
+                upper_arm_samples.append(_distance(point(names[0]),point(names[1]))/height_span)
+                forearm_samples.append(_distance(point(names[1]),point(names[2]))/height_span)
                 arm_names.extend(names)
         if upper_arm_samples:
             names=arm_names+["nose","left_ankle","right_ankle"]
@@ -78,7 +93,7 @@ def estimate_body_measurements(pose_results: list[dict], height_cm: float) -> di
         for side in ("left","right"):
             names=[f"{side}_heel",f"{side}_foot_index"]
             if all(name in p and p[name].get("visibility",0)>=.35 for name in names):
-                foot_samples.append(_distance((p[names[0]]["x_normalized"],p[names[0]]["y_normalized"]),(p[names[1]]["x_normalized"],p[names[1]]["y_normalized"]))/height_span)
+                foot_samples.append(_distance(point(names[0]),point(names[1]))/height_span)
                 foot_names.extend(names)
         if foot_samples:
             add("foot_length",sum(foot_samples)/len(foot_samples),foot_names+["nose","left_ankle","right_ankle"])
@@ -91,6 +106,6 @@ def estimate_body_measurements(pose_results: list[dict], height_cm: float) -> di
             "value_cm":round(median(x["value_cm"] for x in samples),2),
             "visibility_score":round(median(x["visibility_score"] for x in samples),3),
             "image_count":len(samples),
-            "provenance":"MediaPipe Pose Lite 2D landmark distances scaled by supplied stature; camera/view perspective not calibrated",
+            "provenance":samples[0]["provenance"],
         }
     return combined
