@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { ScanLine, ShieldAlert, FileDown, ImagePlus, Activity } from "lucide-react";
 const ModelViewer = dynamic(() => import("../components/ModelViewer"), { ssr: false });
-const API = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "");
+const API = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "https://humanforge-api.onrender.com");
 
 type Result = { project_id: string; project_token: string; status: string; mesh_url?: string; measurements: Record<string, { value_m: number; evidence_class: string; confidence: number | null; provenance: string }>; evidence_summary: Record<string, number | null>; image_pose_analysis?: Array<{ image: string; status: string; landmark_count?: number }>; validation?: { mesh?: { mesh_count: number; height_m: number; validation: string }; measurement_warnings?: string[] }; warnings: string[] };
 export default function Home() {
@@ -42,7 +42,7 @@ export default function Home() {
   }, []);
 
   async function generate() {
-    if (!API) { setError("The production API URL is not configured. Set NEXT_PUBLIC_API_URL in Vercel."); return; }
+    if (!API) { setError("The HumanForge API is not configured. Check the Render API service configuration."); return; }
     setBusy(true); setError(""); setResult(null);
     try {
       const form = new FormData();
