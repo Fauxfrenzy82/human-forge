@@ -12,10 +12,12 @@ MAX_STATURE_RATIOS = {
     "upper_arm_length":.32, "forearm_length":.30, "foot_length":.22,
 }
 
-def _coords(point, use_world):
+def _coords(point, use_world, image_width=1, image_height=1):
     if use_world:
         return (point["world_x_m"], point["world_y_m"], point["world_z_m"])
-    return (point["x_normalized"], point["y_normalized"])
+    # Convert normalized coordinates to pixels before measuring distances;
+    # normalized x/y otherwise distort measurements for non-square images.
+    return (point["x_normalized"] * image_width, point["y_normalized"] * image_height)
 
 def _mid(a, b):
     return tuple((x+y)/2 for x,y in zip(a,b))
@@ -38,6 +40,8 @@ def estimate_body_measurements(pose_results: list[dict], height_cm: float) -> di
         ]
         if any(name not in p or p[name].get("visibility",0) < .35 for name in required):
             continue
+        image_width = max(1, int(result.get("image_width", 1)))
+        image_height = max(1, int(result.get("image_height", 1)))
         use_world = bool(p) and all(
             item.get("world_x_m") is not None
             and item.get("world_y_m") is not None
@@ -45,7 +49,7 @@ def estimate_body_measurements(pose_results: list[dict], height_cm: float) -> di
             for item in p.values()
         )
         method = "MediaPipe model-relative 3D world landmark distances" if use_world else "MediaPipe normalized 2D image landmark distances"
-        point = lambda name: _coords(p[name],use_world)
+        point = lambda name: _coords(p[name],use_world,image_width,image_height)
         ankles = _mid(point("left_ankle"),point("right_ankle"))
         shoulders = _mid(point("left_shoulder"),point("right_shoulder"))
         hips = _mid(point("left_hip"),point("right_hip"))
