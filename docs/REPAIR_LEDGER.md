@@ -27,6 +27,10 @@ This ledger tracks the audit findings against the rebuild branch. A code change 
 | HF-019 | No raw report export | Authenticated JSON report endpoint and UI download | API/frontend implementation |
 | HF-020 | CI did not test frontend | Separate frontend lint, TypeScript and production-build workflow | GitHub Actions |
 | HF-021 | CPU inference blocked async request event loop | Pose and geometry work offloaded to thread pool | API implementation |
+| HF-022 | Shared Pydantic schemas were unused and forced confidence values | Subject and evidence schemas now validate input/report values; confidence may remain null | Schema regression and API integration tests |
+| HF-023 | No complete project lifecycle test | Upload → pose stage → proxy → GLB/report downloads → authenticated delete is exercised end to end | API integration test |
+| HF-024 | Crashed jobs could leave orphan files or missing project records | Startup reconciles upload directories against the project registry | API implementation |
+| HF-025 | Frontend dependency resolution lacked a lockfile | Generated and committed npm package lock; frontend CI uses npm ci | Frontend CI |
 
 ## Known scientific limitations
 
