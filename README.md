@@ -59,7 +59,9 @@ The persistent disk stores SQLite metadata and uploaded images. This is intentio
 
 Project creation returns a random project token once. The browser uses it in the X-Project-Token header to retrieve the report and private GLB/SVG assets. Keep it private; it cannot be recovered from the database. Deleting a project removes its database row and project directory. The API stores a SHA-256 hash of the token, not the token itself.
 
-Photographs are re-encoded to strip EXIF metadata, including embedded GPS/device metadata. Uploads are bounded by per-file, total-request, image-count and pixel limits. The project token is a bearer secret, not a full user-account system. Managed encryption/key policy, stronger abuse controls, automated retention, backups and privacy review remain necessary before broad public use. Obtain permission for every person's photographs and use additional safeguards for images of minors.
+In production, a Fernet key is mandatory. Uploaded photographs, generated GLB files and project report JSON are encrypted with authenticated encryption before being persisted. The key is supplied through HUMANFORGE_ENCRYPTION_KEY and must be generated securely, backed up separately, and kept stable: losing it makes stored project data unrecoverable. Set it before the first production project. Local development without a key uses plaintext only in the local ignored data directory.
+
+Photographs are re-encoded to strip EXIF metadata, including embedded GPS/device metadata. Uploads are bounded by per-file, total-request, image-count and pixel limits. The project token is a bearer secret, not a full user-account system. Key rotation/KMS integration, stronger abuse controls, automated retention, backups/restore drills and privacy review remain necessary before broad public use. Obtain permission for every person's photographs and use additional safeguards for images of minors.
 
 ## Quality gates
 
