@@ -93,7 +93,6 @@ export default function Home() {
           <div className="panel p-4 md:p-5">
             <div className="flex items-center justify-between mb-3"><div><div className="smallcaps">02 / Geometry viewport</div><h2 className="font-semibold mt-1">3D subject preview</h2></div><span className="text-xs text-muted">Orbit · zoom · inspect</span></div>
             <ModelViewer modelUrl={result?.mesh_url ? `${API}${result.mesh_url}` : undefined} projectToken={result?.project_token}/>
-            <div className="flex flex-wrap gap-2 mt-3">{["Front","Side","Rear","3/4"].map(v=><span key={v} className="text-xs px-3 py-1.5 rounded-md bg-[#252c34] text-[#c7d0d7]">{v}</span>)}</div>
           </div>
           <div className="grid md:grid-cols-3 gap-3">
             {[["Scale anchor",height+" cm","User supplied"],["Image evidence",String(files.length),"Uploaded"],["Geometry state",result?"Generated":"Awaiting input",result?"CPU proxy":"Not generated"]].map(([a,b,c])=><div className="panel p-4" key={a}><div className="smallcaps">{a}</div><div className="text-xl font-semibold mt-2">{b}</div><div className="text-xs text-muted mt-1">{c}</div></div>)}
