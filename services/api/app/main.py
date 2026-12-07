@@ -3,6 +3,7 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
+from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from PIL import Image, ImageOps, UnidentifiedImageError
 from .config import UPLOAD_DIR, MAX_UPLOAD_MB, MAX_TOTAL_UPLOAD_MB, MAX_IMAGES, MAX_IMAGE_PIXELS, CORS_ORIGINS
@@ -10,6 +11,7 @@ from .anthropometry import baseline_dimensions, validate_height, validate_measur
 from .image_measurements import estimate_body_measurements
 from .geometry import build_proxy, validate_scene, validate_exported_glb
 from .pose import analyze_poses
+from .schemas import SubjectInput, EvidenceValue
 from .blueprint import build_blueprint_svg
 from .store import initialize_store, issue_project_token, save_project, get_project, authorize_project, delete_project, database_ready, list_project_ids
 
@@ -17,9 +19,6 @@ logging.basicConfig(level=os.getenv("LOG_LEVEL","INFO"))
 logger=logging.getLogger("humanforge.api")
 app=FastAPI(title="HumanForge API",version="0.2.0",description="Evidence-aware parametric human geometry workspace.")
 app.add_middleware(CORSMiddleware,allow_origins=CORS_ORIGINS,allow_credentials=False,allow_methods=["GET","POST","DELETE","OPTIONS"],allow_headers=["Content-Type","X-Project-Token"])
-AGE_BANDS={"0-2","2-5","6-11","12-17","18-29","30-44","45-59","60-74","75+"}
-SEX_CONFIGS={"unspecified","female","male","custom"}
-STYLES={"realistic-proxy","animation","game","anime"}
 MEASUREMENT_KEYS={"shoulder_width_cm","chest_circumference_cm","waist_circumference_cm","hip_circumference_cm","hip_width_cm","inseam_cm","hand_length_cm","foot_length_cm"}
 PROJECT_ID_RE=re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 
@@ -114,10 +113,15 @@ async def _store_upload(upload,destination,remaining,index):
 
 @app.post("/v1/projects/reconstruct")
 async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=Form("unspecified"),style:str=Form("realistic-proxy"),notes:str=Form(""),measurements_json:str=Form("{}"),images:list[UploadFile]=File(...)):
-    if not 30<=height_cm<=250: raise HTTPException(422,"Stature must be between 30 and 250 cm.")
-    if age_band not in AGE_BANDS: raise HTTPException(422,"Unsupported age band.")
-    if sex not in SEX_CONFIGS or style not in STYLES: raise HTTPException(422,"Unsupported anatomical configuration or output target.")
-    if len(notes)>4000: raise HTTPException(422,"Notes cannot exceed 4000 characters.")
+    try:
+        subject_input=SubjectInput(height_cm=height_cm,age_band=age_band,sex=sex,style=style,notes=notes)
+    except ValidationError as exc:
+        raise HTTPException(422,detail=exc.errors()) from exc
+    height_cm=subject_input.height_cm
+    age_band=subject_input.age_band
+    sex=subject_input.sex
+    style=subject_input.style
+    notes=subject_input.notes
     if not images or len(images)>MAX_IMAGES: raise HTTPException(422,f"Upload between 1 and {MAX_IMAGES} images.")
     supplied=_parse_measurements(measurements_json)
     if supplied.get("inseam_cm",0) >= height_cm:
@@ -140,12 +144,18 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
         if not model.is_file() or model.stat().st_size<100: raise RuntimeError("GLB export is empty or incomplete.")
         mesh_validation["glb_round_trip"]=await run_in_threadpool(validate_exported_glb,model,height_m)
         consistency=validate_measurement_consistency(height_cm,supplied)
+        measurement_records={}
+        for dimension in dimensions:
+            evidence=EvidenceValue(name=dimension.name,value=round(dimension.value_m,4),unit="m",
+                evidence_class=dimension.evidence_class,confidence=dimension.confidence,provenance=dimension.provenance)
+            measurement_records[evidence.name]={"value_m":evidence.value,"unit":evidence.unit,
+                "evidence_class":evidence.evidence_class,"confidence":evidence.confidence,"provenance":evidence.provenance}
         report={"project_id":project_id,"status":"proxy-generated","reconstruction_level":"parametric_proxy",
           "subject":{"height_cm":height_cm,"age_band":age_band,"sex":sex,"style":style,"notes":notes,"supplied_measurements_cm":supplied},
           "images":records,
           "image_pose_analysis":pose_results,
           "image_derived_measurements":image_estimates,
-          "measurements":{d.name:{"value_m":round(d.value_m,4),"evidence_class":d.evidence_class,"confidence":d.confidence,"provenance":d.provenance} for d in dimensions},
+          "measurements":measurement_records,
           "evidence_summary":{"supplied":1+len(supplied),"observed":len(records),"derived":0,"inferred":sum(d.evidence_class=="inferred" for d in dimensions),"unknown":None},
           "validation":{"mesh":mesh_validation,"measurement_warnings":consistency},
           "pipeline":{"image_validation":"passed","image_landmark_detection":"completed" if any(p.get("status")=="pose_detected" for p in pose_results) else "inference_error" if any(p.get("status") in {"inference_error","unavailable"} for p in pose_results) else "no_pose_detected","image_measurement_estimation":"completed" if image_estimates else "no_usable_measurements","camera_calibration":"not_performed","multi_view_reconstruction":"not_performed","geometry_generation":"passed","mesh_validation":"basic_geometric_integrity"},
