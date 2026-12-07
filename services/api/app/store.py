@@ -62,3 +62,9 @@ def database_ready() -> bool:
         return True
     except sqlite3.Error:
         return False
+
+
+def list_project_ids() -> list[str]:
+    with _connect() as conn:
+        rows = conn.execute("SELECT project_id FROM projects").fetchall()
+    return [row["project_id"] for row in rows]
