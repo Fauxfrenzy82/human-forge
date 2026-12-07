@@ -31,6 +31,7 @@ This ledger tracks the audit findings against the rebuild branch. A code change 
 | HF-023 | No complete project lifecycle test | Upload → pose stage → proxy → GLB/report downloads → authenticated delete is exercised end to end | API integration test |
 | HF-024 | Crashed jobs could leave orphan files or missing project records | Startup reconciles upload directories against the project registry | API implementation |
 | HF-025 | Frontend dependency resolution lacked a lockfile | Generated and committed npm package lock; frontend CI uses npm ci | Frontend CI |
+| HF-026 | Project media and report data were plaintext at rest | Fernet-authenticated encryption for stored photographs, GLB and SQLite report payloads; production startup requires the key | Encrypted end-to-end project lifecycle test |
 
 ## Known scientific limitations
 
@@ -51,7 +52,7 @@ These are not cosmetic tasks and must not be represented as completed:
 | OPS-001 | Render service not provisioned | Complete Render account payment setup, review Blueprint plan, approve resource creation |
 | OPS-002 | Vercel production API URL absent | Set NEXT_PUBLIC_API_URL after Render service URL exists and redeploy |
 | OPS-003 | Render CORS value is manual | Set CORS_ORIGINS to exact Vercel production/preview origins |
-| OPS-004 | Application-managed encryption absent | Choose and implement key management and encryption for image/model/report data at rest |
+| OPS-004 | Managed key lifecycle absent | Add KMS-backed key storage, rotation, recovery and documented backup handling; current Fernet key is supplied as a private environment secret |
 | OPS-005 | No malware scanning | Add upload scanning or a documented trusted-upload policy |
 | OPS-006 | No distributed rate limiting | Add edge/API-level abuse controls before public launch |
 | OPS-007 | No account/organization identity | Add user identity and project ownership if multi-user collaboration is required |
