@@ -15,6 +15,9 @@ def build_proxy(height_m: float, supplied_cm: dict[str,float] | None = None) -> 
         scene.add_geometry(mesh,node_name=name,geom_name=name)
     head=dims["head_height"]; torso=dims["torso_length"]; sw=dims["shoulder_width"]; hw=dims["hip_width"]
     thigh=dims["thigh_length"]; shin=dims["lower_leg_length"]; foot=dims["foot_length"]
+    if supplied_cm and "inseam_cm" in supplied_cm:
+        thigh=dims["inseam"]*.52
+        shin=dims["inseam"]*.48
     neck_y=height_m-head; shoulder_y=neck_y-dims["neck_length"]
     chest_r=dims["chest_circumference"]/(2*np.pi); waist_r=dims["waist_circumference"]/(2*np.pi); hip_r=dims["hip_circumference"]/(2*np.pi)
     ellipsoid("head_proxy",(0,height_m-head/2,0),(head*.36,head*.50,head*.38))
