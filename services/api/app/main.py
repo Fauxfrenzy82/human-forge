@@ -8,7 +8,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from .config import UPLOAD_DIR, MAX_UPLOAD_MB, MAX_TOTAL_UPLOAD_MB, MAX_IMAGES, MAX_IMAGE_PIXELS, CORS_ORIGINS
 from .anthropometry import baseline_dimensions, validate_height, validate_measurement_consistency
 from .image_measurements import estimate_body_measurements
-from .geometry import build_proxy, validate_scene
+from .geometry import build_proxy, validate_scene, validate_exported_glb
 from .pose import analyze_poses
 from .blueprint import build_blueprint_svg
 from .store import initialize_store, issue_project_token, save_project, get_project, authorize_project, delete_project, database_ready
@@ -131,6 +131,7 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
         model=folder/"model.glb"
         await run_in_threadpool(scene.export,model)
         if not model.is_file() or model.stat().st_size<100: raise RuntimeError("GLB export is empty or incomplete.")
+        mesh_validation["glb_round_trip"]=await run_in_threadpool(validate_exported_glb,model,height_m)
         consistency=validate_measurement_consistency(height_cm,supplied)
         report={"project_id":project_id,"status":"proxy-generated","reconstruction_level":"parametric_proxy",
           "subject":{"height_cm":height_cm,"age_band":age_band,"sex":sex,"style":style,"notes":notes,"supplied_measurements_cm":supplied},
