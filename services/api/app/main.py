@@ -19,6 +19,15 @@ logging.basicConfig(level=os.getenv("LOG_LEVEL","INFO"))
 logger=logging.getLogger("humanforge.api")
 app=FastAPI(title="HumanForge API",version="0.2.0",description="Evidence-aware parametric human geometry workspace.")
 app.add_middleware(CORSMiddleware,allow_origins=CORS_ORIGINS,allow_credentials=False,allow_methods=["GET","POST","DELETE","OPTIONS"],allow_headers=["Content-Type","X-Project-Token"])
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response=await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options","nosniff")
+    response.headers.setdefault("X-Frame-Options","DENY")
+    response.headers.setdefault("Referrer-Policy","no-referrer")
+    response.headers.setdefault("Cache-Control","no-store")
+    return response
 MEASUREMENT_KEYS={"shoulder_width_cm","chest_circumference_cm","waist_circumference_cm","hip_circumference_cm","hip_width_cm","inseam_cm","hand_length_cm","foot_length_cm"}
 PROJECT_ID_RE=re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 
