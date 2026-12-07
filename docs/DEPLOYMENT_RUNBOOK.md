@@ -23,8 +23,8 @@ This runbook is the final external provisioning sequence. The code branch is pre
 
 ## 3. Deploy the Render interface
 
-1. Confirm the humanforge-web static site builds from apps/web and publishes apps/web/out.
-2. Confirm its configured API origin matches https://humanforge-api.onrender.com and that the API CORS allowlist contains the exact static-site origin.
+1. Confirm the humanforge-web static site builds from apps/web and publishes the out directory.
+2. Confirm NEXT_PUBLIC_API_URL was populated from the API service's RENDER_EXTERNAL_URL reference and that the API CORS allowlist contains the exact static-site origin.
 3. Confirm the Render static-site deployment is live and the page loads over HTTPS.
 
 ## 4. Required live acceptance test
