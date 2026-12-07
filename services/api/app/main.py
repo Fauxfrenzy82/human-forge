@@ -41,7 +41,7 @@ def liveness():
 def readiness():
     db_ok=database_ready()
     storage_ok=UPLOAD_DIR.exists() and os.access(UPLOAD_DIR,os.W_OK)
-    payload={"status":"ready" if db_ok and storage_ok else "degraded","database":"ok" if db_ok else "unavailable","storage":"writable" if storage_ok else "unavailable","engine":"cpu-parametric-proxy","image_reconstruction":"not-configured"}
+    payload={"status":"ready" if db_ok and storage_ok else "degraded","database":"ok" if db_ok else "unavailable","storage":"writable" if storage_ok else "unavailable","engine":"cpu-parametric-proxy","image_reconstruction":"2d-pose-landmarks-plus-parametric-proxy"}
     return payload if db_ok and storage_ok else Response(content=json.dumps(payload),status_code=503,media_type="application/json")
 
 def _validate_id(project_id):
