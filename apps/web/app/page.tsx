@@ -19,8 +19,8 @@ export default function Home() {
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(false);
-  const canSubmit = Number(height) >= 30 && Number(height) <= 250 && files.length > 0 && Number(totalSize) <= 80 && !busy;
   const totalSize = useMemo(() => (files.reduce((n,f)=>n+f.size,0)/1024/1024).toFixed(1), [files]);
+  const canSubmit = Number(height) >= 30 && Number(height) <= 250 && files.length > 0 && Number(totalSize) <= 80 && !busy;
 
   useEffect(() => {
     if (!API) return;
