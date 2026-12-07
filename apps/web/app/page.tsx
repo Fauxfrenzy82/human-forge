@@ -19,8 +19,9 @@ export default function Home() {
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(false);
-  const totalSize = useMemo(() => (files.reduce((n,f)=>n+f.size,0)/1024/1024).toFixed(1), [files]);
-  const canSubmit = Number(height) >= 30 && Number(height) <= 250 && files.length > 0 && Number(totalSize) <= 80 && !busy;
+  const totalBytes = useMemo(() => files.reduce((n,f)=>n+f.size,0), [files]);
+  const totalSize = (totalBytes/1024/1024).toFixed(1);
+  const canSubmit = Number(height) >= 30 && Number(height) <= 250 && files.length > 0 && totalBytes <= 80 * 1024 * 1024 && !busy;
 
   useEffect(() => {
     if (!API) return;
@@ -109,7 +110,7 @@ export default function Home() {
             <input id="photos" type="file" accept="image/*" multiple className="hidden" onChange={e=>addFiles(e.target.files)} />
             <label htmlFor="photos" className="cursor-pointer flex flex-col items-center gap-2"><div className="rounded-full bg-[#29332f] p-3 text-accent"><ImagePlus size={22}/></div><span className="text-sm font-medium">Drop photographs or browse</span><span className="text-xs text-muted">Front, side and rear views improve constraints · up to 8 images</span></label>
           </div>
-          {Number(totalSize) > 80 && <p className="text-xs text-red-300">Combined image size exceeds the 80 MB project limit.</p>}
+          {totalBytes > 80 * 1024 * 1024 && <p className="text-xs text-red-300">Combined image size exceeds the 80 MB project limit.</p>}
           {files.length>0 && <div className="space-y-2">{files.map((f,i)=><div key={i} className="flex items-center justify-between text-xs bg-[#11151a] rounded-lg px-3 py-2"><span className="truncate mr-3">{f.name}</span><button className="text-muted hover:text-white" onClick={()=>setFiles(p=>p.filter((_,j)=>j!==i))}>Remove</button></div>)}<div className="text-[11px] text-muted">{files.length} image(s) · {totalSize} MB</div></div>}
           <div className="grid grid-cols-2 gap-3">
             <label><span className="label">Stature (cm) *</span><input className="field" type="number" min="30" max="250" step=".1" value={height} onChange={e=>setHeight(e.target.value)}/></label>
