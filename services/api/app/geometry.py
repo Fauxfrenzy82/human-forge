@@ -24,8 +24,9 @@ def build_proxy(height_m: float, supplied_cm: dict[str,float] | None = None) -> 
     ellipsoid("neck_proxy",(0,neck_y-dims["neck_length"]*.5,0),(head*.17,dims["neck_length"]*.55,head*.17))
     ellipsoid("thorax_proxy",(0,shoulder_y-torso*.28,0),(max(sw*.36,chest_r*1.12),torso*.42,max(sw*.22,chest_r*.82)),cloth)
     ellipsoid("abdomen_proxy",(0,shoulder_y-torso*.68,0),(max(sw*.28,waist_r*1.10),torso*.27,max(sw*.20,waist_r*.82)),cloth)
-    leg_top=min(height_m*.62,thigh+shin)
-    ellipsoid("pelvis_proxy",(0,leg_top+.055,0),(max(hw*.42,hip_r*1.12),.11,max(hw*.34,hip_r*.84)),cloth)
+    leg_top=thigh+shin
+    pelvis_height=dims["pelvis_height"]
+    ellipsoid("pelvis_proxy",(0,leg_top+pelvis_height*.5,0),(max(hw*.42,hip_r*1.12),pelvis_height*.55,max(hw*.34,hip_r*.84)),cloth)
     for side,sign in (("left",-1),("right",1)):
         x=sign*hw*.25
         ellipsoid(f"{side}_thigh_proxy",(x,leg_top-thigh*.5,0),(hw*.23,thigh*.53,hw*.23))
