@@ -28,7 +28,7 @@ Not yet implemented: camera calibration, multi-view correspondence, triangulatio
 - API: Python 3.11, FastAPI, Pillow, MediaPipe Pose, NumPy, trimesh
 - Project metadata: SQLite on persistent Render disk (single-instance deployment)
 - Geometry units: metres internally; GLB coordinates in metres
-- Hosting: Vercel (apps/web) and Render (services/api)
+- Hosting: Render static site (apps/web) and Render Docker web service (services/api)
 
 ## Local development
 
@@ -49,9 +49,7 @@ Set NEXT_PUBLIC_API_URL=http://localhost:8000 in .env.local.
 
 ## Deployment configuration
 
-The root render.yaml defines the API, persistent disk, upload limits and readiness check. Review the Render Blueprint plan before applying it. Set CORS_ORIGINS to the exact frontend origin(s), for example https://humanforge.vercel.app. Do not use a wildcard.
-
-Set NEXT_PUBLIC_API_URL to the deployed Render API origin in Vercel Production and Preview environments as appropriate. Do not include a trailing slash. Redeploy after changing it. A production build without this value shows an explicit configuration error rather than silently calling localhost.
+The root render.yaml defines both the Render-hosted web interface and API, plus the API persistent disk, upload limits and readiness check. The web interface is exported as a static site and served by Render. Its production API origin defaults to https://humanforge-api.onrender.com; if the Render API hostname changes, update the API origin in apps/web/app/page.tsx and the exact CORS_ORIGINS value in render.yaml, then rebuild and redeploy. Do not use a wildcard.
 
 The persistent disk stores SQLite metadata, encrypted uploaded images, the generated GLB and the verified pose model asset. This is intentionally single-instance; do not add multiple API instances while using SQLite and local disk. Horizontal scaling requires managed PostgreSQL and private object storage.
 
