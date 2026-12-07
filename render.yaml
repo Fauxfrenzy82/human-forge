@@ -2,7 +2,6 @@ services:
   - type: web
     name: humanforge-api
     runtime: docker
-    plan: starter
     dockerfilePath: ./services/api/Dockerfile
     dockerContext: ./services/api
     healthCheckPath: /health/ready
@@ -30,6 +29,19 @@ services:
       - key: MAX_CONCURRENT_RECONSTRUCTIONS
         value: 1
       - key: CORS_ORIGINS
-        value: https://humanforge-web.onrender.com
+        sync: false
       - key: HUMANFORGE_ENCRYPTION_KEY
         sync: false
+
+  - type: web
+    name: humanforge-web
+    runtime: static
+    rootDir: apps/web
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./out
+    envVars:
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          type: web
+          name: humanforge-api
+          envVarKey: RENDER_EXTERNAL_URL
