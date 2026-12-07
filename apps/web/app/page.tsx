@@ -3,9 +3,9 @@ import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Upload, ScanLine, Ruler, ShieldAlert, FileDown, ImagePlus, Activity } from "lucide-react";
 const ModelViewer = dynamic(() => import("../components/ModelViewer"), { ssr: false });
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "");
 
-type Result = { project_id: string; status: string; mesh_url?: string; measurements: Record<string, unknown>; evidence_summary: Record<string, number>; warnings: string[] };
+type Result = { project_id: string; project_token: string; status: string; mesh_url?: string; measurements: Record<string, unknown>; evidence_summary: Record<string, number | null>; warnings: string[] };
 export default function Home() {
   const [files, setFiles] = useState<File[]>([]);
   const [height, setHeight] = useState("170");
@@ -23,6 +23,7 @@ export default function Home() {
   const totalSize = useMemo(() => (files.reduce((n,f)=>n+f.size,0)/1024/1024).toFixed(1), [files]);
 
   async function generate() {
+    if (!API) { setError("The production API URL is not configured. Set NEXT_PUBLIC_API_URL in Vercel."); return; }
     setBusy(true); setError(""); setResult(null);
     try {
       const form = new FormData();
@@ -31,7 +32,7 @@ export default function Home() {
       form.append("measurements_json", JSON.stringify(Object.fromEntries(Object.entries(measurements).filter(([,v])=>v.trim()!=="").map(([k,v])=>[k,Number(v)]))));
       files.forEach(f => form.append("images", f));
       const response = await fetch(`${API}/v1/projects/reconstruct`, { method: "POST", body: form });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || "Reconstruction request failed.");
       setResult(data);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not reach the HumanForge API."); }
@@ -39,8 +40,27 @@ export default function Home() {
   }
   function addFiles(list: FileList | null) {
     if (!list) return;
-    const valid = Array.from(list).filter(f => f.type.startsWith("image/"));
+    const accepted = ["image/jpeg", "image/png", "image/webp"];
+    const incoming = Array.from(list);
+    const invalid = incoming.filter(f => !accepted.includes(f.type));
+    const oversized = incoming.filter(f => f.size > 20 * 1024 * 1024);
+    if (invalid.length) setError("Only JPEG, PNG and WebP photographs are accepted.");
+    else if (oversized.length) setError("Each image must be 20 MB or smaller.");
+    else setError("");
+    const valid = incoming.filter(f => accepted.includes(f.type) && f.size <= 20 * 1024 * 1024);
     setFiles(prev => [...prev, ...valid].slice(0, 8));
+  }
+  async function downloadAsset(path: string, filename: string) {
+    if (!result?.project_token) return;
+    try {
+      const response = await fetch(API + path, { headers: { "X-Project-Token": result.project_token } });
+      if (!response.ok) throw new Error("Asset download failed.");
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url; link.download = filename; link.click();
+      URL.revokeObjectURL(url);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not download the asset."); }
   }
 
   return <main className="min-h-screen">
@@ -60,9 +80,9 @@ export default function Home() {
           {files.length>0 && <div className="space-y-2">{files.map((f,i)=><div key={i} className="flex items-center justify-between text-xs bg-[#11151a] rounded-lg px-3 py-2"><span className="truncate mr-3">{f.name}</span><button className="text-muted hover:text-white" onClick={()=>setFiles(p=>p.filter((_,j)=>j!==i))}>Remove</button></div>)}<div className="text-[11px] text-muted">{files.length} image(s) · {totalSize} MB</div></div>}
           <div className="grid grid-cols-2 gap-3">
             <label><span className="label">Stature (cm) *</span><input className="field" type="number" min="30" max="250" step=".1" value={height} onChange={e=>setHeight(e.target.value)}/></label>
-            <label><span className="label">Age band</span><select className="field" value={age} onChange={e=>setAge(e.target.value)}>{["0-2","2-5","6-11","12-17","18-29","30-44","45-59","60-74","75+"].map(x=><option key={x}>{x}</option>)}</select></label>
-            <label><span className="label">Anatomical configuration</span><select className="field" value={sex} onChange={e=>setSex(e.target.value)}><option value="unspecified">Unspecified</option><option value="female">Feminine morphology</option><option value="male">Masculine morphology</option><option value="custom">Custom / other</option></select></label>
-            <label><span className="label">Output target</span><select className="field" value={style} onChange={e=>setStyle(e.target.value)}><option value="realistic-proxy">Realistic proxy</option><option value="animation">Animation base</option><option value="game">Game asset base</option><option value="anime">Anime proportion base</option></select></label>
+            <label><span className="label">Age band (metadata only)</span><select className="field" value={age} onChange={e=>setAge(e.target.value)}>{["0-2","2-5","6-11","12-17","18-29","30-44","45-59","60-74","75+"].map(x=><option key={x}>{x}</option>)}</select></label>
+            <label><span className="label">Anatomical configuration (metadata only)</span><select className="field" value={sex} onChange={e=>setSex(e.target.value)}><option value="unspecified">Unspecified</option><option value="female">Feminine morphology</option><option value="male">Masculine morphology</option><option value="custom">Custom / other</option></select></label>
+            <label><span className="label">Output target (metadata only)</span><select className="field" value={style} onChange={e=>setStyle(e.target.value)}><option value="realistic-proxy">Realistic proxy</option><option value="animation">Animation base</option><option value="game">Game asset base</option><option value="anime">Anime proportion base</option></select></label>
           </div>
           <div className="space-y-3"><div><div className="label">Additional measured dimensions (cm)</div><p className="text-[11px] text-muted">Optional. Enter only measurements you actually know; blank values remain inferred.</p></div><div className="grid grid-cols-2 gap-3">{measurementFields.map(([key,label])=><label key={key}><span className="label">{label}</span><input className="field" type="number" min="1" max="250" step=".1" placeholder="—" value={measurements[key]||""} onChange={e=>setMeasurements(p=>({...p,[key]:e.target.value}))}/></label>)}</div></div>\n          <label><span className="label">Clothing / pose / camera notes</span><textarea className="field min-h-[90px] resize-y" value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Optional: hoodie, trousers, standing pose, camera angle, lens details, occluded regions..."/></label>
           <button disabled={!canSubmit} onClick={generate} className="btn btn-primary w-full flex justify-center items-center gap-2">{busy?<><Activity size={16} className="animate-pulse"/> Processing evidence…</>:<><ScanLine size={16}/> Build scaled geometry</>}</button>
@@ -72,13 +92,13 @@ export default function Home() {
         <section className="space-y-5">
           <div className="panel p-4 md:p-5">
             <div className="flex items-center justify-between mb-3"><div><div className="smallcaps">02 / Geometry viewport</div><h2 className="font-semibold mt-1">3D subject preview</h2></div><span className="text-xs text-muted">Orbit · zoom · inspect</span></div>
-            <ModelViewer modelUrl={result?.mesh_url ? `${API}${result.mesh_url}` : undefined}/>
+            <ModelViewer modelUrl={result?.mesh_url ? `${API}${result.mesh_url}` : undefined} projectToken={result?.project_token}/>
             <div className="flex flex-wrap gap-2 mt-3">{["Front","Side","Rear","3/4"].map(v=><span key={v} className="text-xs px-3 py-1.5 rounded-md bg-[#252c34] text-[#c7d0d7]">{v}</span>)}</div>
           </div>
           <div className="grid md:grid-cols-3 gap-3">
             {[["Scale anchor",height+" cm","User supplied"],["Image evidence",String(files.length),"Uploaded"],["Geometry state",result?"Generated":"Awaiting input",result?"CPU proxy":"Not generated"]].map(([a,b,c])=><div className="panel p-4" key={a}><div className="smallcaps">{a}</div><div className="text-xl font-semibold mt-2">{b}</div><div className="text-xs text-muted mt-1">{c}</div></div>)}
           </div>
-          {result && <div className="panel p-5 space-y-4"><div className="flex items-center justify-between"><div><div className="smallcaps">03 / Reconstruction report</div><h3 className="font-semibold mt-1">Evidence and generated assets</h3></div><div className="flex gap-2"><a className="btn btn-secondary flex items-center gap-2 text-sm" href={`${API}/v1/projects/${result.project_id}/blueprint.svg`}>Blueprint SVG</a><a className="btn btn-secondary flex items-center gap-2 text-sm" href={`${API}/v1/projects/${result.project_id}/model.glb`}><FileDown size={15}/> GLB</a></div></div>
+          {result && <div className="panel p-5 space-y-4"><div className="flex items-center justify-between"><div><div className="smallcaps">03 / Reconstruction report</div><h3 className="font-semibold mt-1">Evidence and generated assets</h3></div><div className="flex gap-2"><button className="btn btn-secondary flex items-center gap-2 text-sm" onClick={()=>downloadAsset(`/v1/projects/${result.project_id}/blueprint.svg`,"humanforge-measurement-sheet.svg")}>Blueprint SVG</button><button className="btn btn-secondary flex items-center gap-2 text-sm" onClick={()=>downloadAsset(`/v1/projects/${result.project_id}/model.glb`,"humanforge-proxy.glb")}><FileDown size={15}/> GLB</button></div></div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{Object.entries(result.evidence_summary).map(([k,v])=><div className="bg-[#11151a] p-3 rounded-lg" key={k}><div className="text-xl font-semibold">{v}</div><div className="text-xs text-muted capitalize">{k}</div></div>)}</div>
             <div className="text-xs text-muted">Project ID: {result.project_id} · Status: {result.status}</div>
             {result.warnings.map((w,i)=><p key={i} className="text-xs text-amber-200 bg-amber-950/30 p-3 rounded-lg">{w}</p>)}
