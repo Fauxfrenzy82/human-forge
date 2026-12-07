@@ -1,0 +1,71 @@
+# HumanForge repair ledger
+
+This ledger tracks the audit findings against the rebuild branch. A code change is not considered production-verified until the deployed service and its complete request path have been exercised.
+
+## Corrected in this branch
+
+| ID | Original finding | Repair | Verification |
+|---|---|---|---|
+| HF-001 | Production frontend silently fell back to localhost | Production API URL is now required; no localhost fallback in production | Frontend CI; Vercel preview |
+| HF-002 | Frontend/API assets had no project authorization | Random project bearer token, SHA-256 token hash, token-authenticated report/model/blueprint/delete | Store tests and frontend wiring |
+| HF-003 | No project metadata persistence | SQLite project store on configured persistent data path | Store create/read/delete tests |
+| HF-004 | No durable Render disk declaration | Persistent disk and readiness health check added to Render Blueprint | Blueprint planning attempted; blocked by account billing prerequisite |
+| HF-005 | Uploads read entirely into memory | Streamed 1 MiB chunks into temporary files with per-file and total caps | API implementation |
+| HF-006 | Weak image validation | JPEG/PNG/WebP allowlist, pixel bounds, minimum dimensions, Pillow verification | API implementation and pose smoke test |
+| HF-007 | Embedded EXIF/GPS metadata retained | Re-encode normalized images before storage | API implementation |
+| HF-008 | Partial project artifacts could survive failed processing | Project folder cleanup and DB-row cleanup on generation failure | API implementation |
+| HF-009 | Inseam accepted but unused | Supplied inseam controls thigh/shin split and is validated against stature | Regression tests |
+| HF-010 | Vertical ratios summed beyond stature | Vertical chain normalized; supplied inseam reserves its exact share of stature | Regression tests |
+| HF-011 | Generic proportions were not influenced by photographs | MediaPipe Pose Lite landmarks yield approximate stature-scaled 2D segment estimates that influence proxy dimensions | Synthetic landmark tests and pose smoke test |
+| HF-012 | Image confidence was fabricated | Generic priors and image-derived dimensions have null calibrated confidence; image visibility is reported separately | Report schema and tests |
+| HF-013 | GLB export was only checked for file existence | Reload exported GLB and validate bounds and mesh integrity | GLB round-trip regression test |
+| HF-014 | Blueprint clipped tall subjects | Adaptive sheet scale and page-fit logic | Blueprint tests |
+| HF-015 | Frontend view buttons were decorative | Front/Side/Rear/3/4 camera presets are wired | Frontend build |
+| HF-016 | Private model/blueprint downloads could not send auth | Fetch downloads with project token; GLB loader sends token header | Frontend TypeScript/build checks |
+| HF-017 | No project deletion path | Authenticated API deletion and confirmed UI action | Store deletion test |
+| HF-018 | No recoverable browser project state | Project ID/token retained in tab session storage and restored after refresh | Frontend implementation |
+| HF-019 | No raw report export | Authenticated JSON report endpoint and UI download | API/frontend implementation |
+| HF-020 | CI did not test frontend | Separate frontend lint, TypeScript and production-build workflow | GitHub Actions |
+| HF-021 | CPU inference blocked async request event loop | Pose and geometry work offloaded to thread pool | API implementation |
+
+## Known scientific limitations
+
+These are not cosmetic tasks and must not be represented as completed:
+
+1. The image-derived estimates are 2D landmark ratios. Camera intrinsics/extrinsics, lens distortion and subject-view orientation are not calibrated.
+2. Multiple views are aggregated with robust per-measurement medians, but landmarks are not corresponded across cameras and are not triangulated into metric 3D joints.
+3. The generated mesh is still a collection of ellipsoidal components. It is not a continuous person-specific surface, watertight fused body, or scan-grade reconstruction.
+4. Face, hand, foot-detail, skin-surface, clothing, texture, hair, rigging and deformation reconstruction are not implemented.
+5. Age band, anatomical configuration and output style remain metadata; no age-specific or style-specific learned model is connected.
+6. Visibility scores are not calibrated uncertainty. No confidence interval or population calibration is claimed.
+7. There is no held-out 3D scan benchmark yet. Scientific quality cannot be certified without licensed ground-truth scans and subject-separated validation.
+
+## Remaining operational/security work
+
+| ID | Remaining issue | Required work |
+|---|---|---|
+| OPS-001 | Render service not provisioned | Complete Render account payment setup, review Blueprint plan, approve resource creation |
+| OPS-002 | Vercel production API URL absent | Set NEXT_PUBLIC_API_URL after Render service URL exists and redeploy |
+| OPS-003 | Render CORS value is manual | Set CORS_ORIGINS to exact Vercel production/preview origins |
+| OPS-004 | Application-managed encryption absent | Choose and implement key management and encryption for image/model/report data at rest |
+| OPS-005 | No malware scanning | Add upload scanning or a documented trusted-upload policy |
+| OPS-006 | No distributed rate limiting | Add edge/API-level abuse controls before public launch |
+| OPS-007 | No account/organization identity | Add user identity and project ownership if multi-user collaboration is required |
+| OPS-008 | SQLite is single-instance | Migrate to managed PostgreSQL and private object storage before horizontal scaling |
+| OPS-009 | No backup/restore automation | Define retention, backups, restore drills and deletion guarantees |
+| OPS-010 | No background job queue | Add durable jobs for larger multi-view and model-fitting workloads |
+| OPS-011 | No automated retention policy | Define retention requirements and implement scheduled expiry only after policy approval |
+
+## Deployment gate
+
+Render Blueprint creation returned need_payment_info. No Render service, disk or paid resource was created. The Blueprint record exists, but its first plan failed. Do not mark the backend deployed until the plan is successfully reviewed and approved, the service reaches healthy status, and the frontend completes a live upload → pose → image-derived measurement → geometry → report → download → delete test.
+
+## Quality gate
+
+Required before merging the draft pull request:
+- Backend unit/integration suite passes on the latest commit.
+- Frontend lint, TypeScript and production build pass on the latest commit.
+- Vercel preview reaches READY.
+- Render API reaches healthy readiness state after provisioning.
+- Live cross-origin authenticated workflow passes.
+- No secrets are committed to the repository.
