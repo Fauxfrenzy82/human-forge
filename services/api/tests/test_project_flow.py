@@ -1,9 +1,12 @@
 import io
 import tempfile
 import unittest
+import os
+import sqlite3
 from pathlib import Path
 from unittest.mock import patch
 from PIL import Image
+from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
 class ProjectFlowTests(unittest.TestCase):
@@ -16,7 +19,8 @@ class ProjectFlowTests(unittest.TestCase):
             image_buffer = io.BytesIO()
             Image.new("RGB", (128, 256), "white").save(image_buffer, format="PNG")
             image_bytes = image_buffer.getvalue()
-            with patch("app.main.UPLOAD_DIR", upload_dir), \
+            with patch.dict(os.environ, {"HUMANFORGE_ENCRYPTION_KEY":Fernet.generate_key().decode()}), \
+                 patch("app.main.UPLOAD_DIR", upload_dir), \
                  patch("app.store.DATABASE_PATH", database), \
                  patch("app.main.analyze_poses", return_value=[{"status":"no_pose_detected","landmarks":[]}]):
                 with TestClient(app) as client:
@@ -33,6 +37,13 @@ class ProjectFlowTests(unittest.TestCase):
                     self.assertEqual(result["image_pose_analysis"][0]["status"], "no_pose_detected")
                     self.assertEqual(result["images"][0]["evidence_class"], "observed")
                     self.assertEqual(result["images"][0]["evidence_type"], "image")
+                    self.assertTrue(result["images"][0]["encrypted_at_rest"])
+                    project_folder = upload_dir / project_id
+                    self.assertTrue((project_folder / "evidence_0.png.enc").is_file())
+                    self.assertTrue((project_folder / "model.glb.enc").is_file())
+                    with sqlite3.connect(database) as db:
+                        stored_report = db.execute("SELECT report_json FROM projects WHERE project_id=?", (project_id,)).fetchone()[0]
+                    self.assertTrue(stored_report.startswith("enc:v1:"))
                     self.assertTrue(any("No usable full-body pose" in warning for warning in result["warnings"]))
                     self.assertEqual(client.get(f"/v1/projects/{project_id}/model.glb").status_code, 404)
                     headers = {"X-Project-Token":token}
