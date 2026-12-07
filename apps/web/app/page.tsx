@@ -13,6 +13,8 @@ export default function Home() {
   const [sex, setSex] = useState("unspecified");
   const [style, setStyle] = useState("realistic-proxy");
   const [notes, setNotes] = useState("");
+  const [measurements, setMeasurements] = useState<Record<string,string>>({});
+  const measurementFields = [["shoulder_width_cm","Shoulder width"],["chest_circumference_cm","Chest circumference"],["waist_circumference_cm","Waist circumference"],["hip_circumference_cm","Hip circumference"],["hip_width_cm","Hip width"],["inseam_cm","Inseam"],["hand_length_cm","Hand length"],["foot_length_cm","Foot length"]];
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
@@ -26,6 +28,7 @@ export default function Home() {
       const form = new FormData();
       form.append("height_cm", height); form.append("age_band", age); form.append("sex", sex);
       form.append("style", style); form.append("notes", notes);
+      form.append("measurements_json", JSON.stringify(Object.fromEntries(Object.entries(measurements).filter(([,v])=>v.trim()!=="").map(([k,v])=>[k,Number(v)]))));
       files.forEach(f => form.append("images", f));
       const response = await fetch(`${API}/v1/projects/reconstruct`, { method: "POST", body: form });
       const data = await response.json();
@@ -61,7 +64,7 @@ export default function Home() {
             <label><span className="label">Anatomical configuration</span><select className="field" value={sex} onChange={e=>setSex(e.target.value)}><option value="unspecified">Unspecified</option><option value="female">Feminine morphology</option><option value="male">Masculine morphology</option><option value="custom">Custom / other</option></select></label>
             <label><span className="label">Output target</span><select className="field" value={style} onChange={e=>setStyle(e.target.value)}><option value="realistic-proxy">Realistic proxy</option><option value="animation">Animation base</option><option value="game">Game asset base</option><option value="anime">Anime proportion base</option></select></label>
           </div>
-          <label><span className="label">Known measurements / clothing / pose notes</span><textarea className="field min-h-[90px] resize-y" value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Optional: shoulder width, waist, hip, inseam, hand length, pose, clothing, camera details..."/></label>
+          <div className="space-y-3"><div><div className="label">Additional measured dimensions (cm)</div><p className="text-[11px] text-muted">Optional. Enter only measurements you actually know; blank values remain inferred.</p></div><div className="grid grid-cols-2 gap-3">{measurementFields.map(([key,label])=><label key={key}><span className="label">{label}</span><input className="field" type="number" min="1" max="250" step=".1" placeholder="—" value={measurements[key]||""} onChange={e=>setMeasurements(p=>({...p,[key]:e.target.value}))}/></label>)}</div></div>\n          <label><span className="label">Clothing / pose / camera notes</span><textarea className="field min-h-[90px] resize-y" value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Optional: hoodie, trousers, standing pose, camera angle, lens details, occluded regions..."/></label>
           <button disabled={!canSubmit} onClick={generate} className="btn btn-primary w-full flex justify-center items-center gap-2">{busy?<><Activity size={16} className="animate-pulse"/> Processing evidence…</>:<><ScanLine size={16}/> Build scaled geometry</>}</button>
           {error && <p className="text-sm text-red-300">{error}</p>}
           <div className="text-[11px] text-muted leading-relaxed flex gap-2"><ShieldAlert size={15} className="shrink-0 mt-0.5"/> Photographs are sensitive data. Upload only images you have permission to use. This prototype does not perform hidden-anatomy recovery.</div>
