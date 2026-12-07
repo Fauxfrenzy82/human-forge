@@ -36,7 +36,7 @@ This ledger tracks the audit findings against the rebuild branch. A code change 
 
 These are not cosmetic tasks and must not be represented as completed:
 
-1. The image-derived estimates are 2D landmark ratios. Camera intrinsics/extrinsics, lens distortion and subject-view orientation are not calibrated.
+1. Image-derived estimates prefer model-relative 3D pose-world distances and fall back to 2D landmark ratios. Camera intrinsics/extrinsics, lens distortion and subject-view orientation are not calibrated; separate views are not triangulated.
 2. Multiple views are aggregated with robust per-measurement medians, but landmarks are not corresponded across cameras and are not triangulated into metric 3D joints.
 3. The generated mesh is still a collection of ellipsoidal components. It is not a continuous person-specific surface, watertight fused body, or scan-grade reconstruction.
 4. Face, hand, foot-detail, skin-surface, clothing, texture, hair, rigging and deformation reconstruction are not implemented.
