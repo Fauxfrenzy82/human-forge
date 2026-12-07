@@ -2,9 +2,9 @@ import trimesh
 import numpy as np
 from .anthropometry import baseline_dimensions
 
-def build_proxy(height_m: float, supplied_cm: dict[str,float] | None = None) -> trimesh.Scene:
+def build_proxy(height_m: float, supplied_cm: dict[str,float] | None = None, image_estimates_cm: dict[str,dict] | None = None) -> trimesh.Scene:
     """Generic parametric proxy in metres; not a scan-derived anatomical reconstruction."""
-    dims={d.name:d.value_m for d in baseline_dimensions(height_m,supplied_cm)}
+    dims={d.name:d.value_m for d in baseline_dimensions(height_m,supplied_cm,image_estimates_cm)}
     scene=trimesh.Scene()
     skin=np.array([190,157,135,255],dtype=np.uint8)
     cloth=np.array([112,132,126,255],dtype=np.uint8)
