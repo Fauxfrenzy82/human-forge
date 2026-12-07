@@ -40,10 +40,10 @@ def estimate_body_measurements(pose_results: list[dict], height_cm: float) -> di
         vis = lambda names: sum(p[name].get("visibility",0) for name in names) / len(names)
         estimates = {}
         def add(name, pixel_fraction, names):
-            confidence = min(.65, max(0.0, vis(names) * .65))
+            visibility_score = min(.65, max(0.0, vis(names) * .65))
             value = pixel_fraction * scale
-            if value > 0 and confidence >= .35:
-                estimates[name] = {"value_cm":round(value,2),"confidence":round(confidence,3)}
+            if value > 0 and visibility_score >= .35:
+                estimates[name] = {"value_cm":round(value,2),"visibility_score":round(visibility_score,3)}
         add("shoulder_width",abs(p["left_shoulder"]["x_normalized"]-p["right_shoulder"]["x_normalized"])/height_span,
             ["left_shoulder","right_shoulder","nose","left_ankle","right_ankle"])
         add("hip_width",abs(p["left_hip"]["x_normalized"]-p["right_hip"]["x_normalized"])/height_span,
@@ -56,11 +56,17 @@ def estimate_body_measurements(pose_results: list[dict], height_cm: float) -> di
         add("lower_leg_length",(_distance((p["left_knee"]["x_normalized"],p["left_knee"]["y_normalized"]),(p["left_ankle"]["x_normalized"],p["left_ankle"]["y_normalized"]))+
                                 _distance((p["right_knee"]["x_normalized"],p["right_knee"]["y_normalized"]),(p["right_ankle"]["x_normalized"],p["right_ankle"]["y_normalized"])))/2/height_span,
             ["left_knee","right_knee","left_ankle","right_ankle"])
+        upper_arm_samples=[]; forearm_samples=[]; arm_names=[]
         for side in ("left","right"):
             names=[f"{side}_shoulder",f"{side}_elbow",f"{side}_wrist"]
             if all(name in p and p[name].get("visibility",0)>=.35 for name in names):
-                add("upper_arm_length",_distance((p[names[0]]["x_normalized"],p[names[0]]["y_normalized"]),(p[names[1]]["x_normalized"],p[names[1]]["y_normalized"]))/height_span,names+["nose","left_ankle","right_ankle"])
-                add("forearm_length",_distance((p[names[1]]["x_normalized"],p[names[1]]["y_normalized"]),(p[names[2]]["x_normalized"],p[names[2]]["y_normalized"]))/height_span,names+["nose","left_ankle","right_ankle"])
+                upper_arm_samples.append(_distance((p[names[0]]["x_normalized"],p[names[0]]["y_normalized"]),(p[names[1]]["x_normalized"],p[names[1]]["y_normalized"]))/height_span)
+                forearm_samples.append(_distance((p[names[1]]["x_normalized"],p[names[1]]["y_normalized"]),(p[names[2]]["x_normalized"],p[names[2]]["y_normalized"]))/height_span)
+                arm_names.extend(names)
+        if upper_arm_samples:
+            names=arm_names+["nose","left_ankle","right_ankle"]
+            add("upper_arm_length",sum(upper_arm_samples)/len(upper_arm_samples),names)
+            add("forearm_length",sum(forearm_samples)/len(forearm_samples),names)
         for side in ("left","right"):
             names=[f"{side}_heel",f"{side}_foot_index"]
             if all(name in p and p[name].get("visibility",0)>=.35 for name in names):
@@ -72,7 +78,7 @@ def estimate_body_measurements(pose_results: list[dict], height_cm: float) -> di
         samples=[x[name] for x in per_image if name in x]
         combined[name]={
             "value_cm":round(median(x["value_cm"] for x in samples),2),
-            "confidence":round(median(x["confidence"] for x in samples),3),
+            "visibility_score":round(median(x["visibility_score"] for x in samples),3),
             "image_count":len(samples),
             "provenance":"MediaPipe Pose Lite 2D landmark distances scaled by supplied stature; camera/view perspective not calibrated",
         }
