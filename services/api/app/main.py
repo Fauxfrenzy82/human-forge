@@ -6,12 +6,13 @@ from fastapi.responses import FileResponse, Response
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from PIL import Image, ImageOps, UnidentifiedImageError
-from .config import UPLOAD_DIR, MAX_UPLOAD_MB, MAX_TOTAL_UPLOAD_MB, MAX_IMAGES, MAX_IMAGE_PIXELS, CORS_ORIGINS
+from .config import UPLOAD_DIR, MAX_UPLOAD_MB, MAX_TOTAL_UPLOAD_MB, MAX_IMAGES, MAX_IMAGE_PIXELS, CORS_ORIGINS, APP_ENV
 from .anthropometry import baseline_dimensions, validate_height, validate_measurement_consistency
 from .image_measurements import estimate_body_measurements
 from .geometry import build_proxy, validate_scene, validate_exported_glb
 from .pose import analyze_poses
 from .schemas import SubjectInput, EvidenceValue
+from .crypto import encryption_enabled, encrypt_bytes, decrypt_bytes, require_encryption_key
 from .blueprint import build_blueprint_svg
 from .store import initialize_store, issue_project_token, save_project, get_project, authorize_project, delete_project, database_ready, list_project_ids
 
@@ -34,6 +35,7 @@ PROJECT_ID_RE=re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a
 @app.on_event("startup")
 def startup():
     UPLOAD_DIR.mkdir(parents=True,exist_ok=True)
+    require_encryption_key(APP_ENV)
     initialize_store()
     registered=set(list_project_ids())
     for path in UPLOAD_DIR.iterdir():
@@ -115,7 +117,13 @@ async def _store_upload(upload,destination,remaining,index):
                 clean.save(final,format="PNG",optimize=True)
             else:
                 clean.save(final,format="WEBP",quality=95,method=4)
-        return {"stored_name":final.name,"original_filename":Path(upload.filename or f"image-{index}").name[:180],"format":fmt,"width":width,"height":height,"bytes":size,"sha256":digest.hexdigest(),"evidence_class":"observed","evidence_type":"image","processing_status":"validated_not_anatomically_interpreted"},size
+        encrypted=encryption_enabled()
+        if encrypted:
+            encrypted_path=final.with_suffix(final.suffix+".enc")
+            encrypted_path.write_bytes(encrypt_bytes(final.read_bytes()))
+            final.unlink()
+            final=encrypted_path
+        return {"stored_name":final.name,"original_filename":Path(upload.filename or f"image-{index}").name[:180],"format":fmt,"width":width,"height":height,"bytes":size,"sha256":digest.hexdigest(),"encrypted_at_rest":encrypted,"evidence_class":"observed","evidence_type":"image","processing_status":"validated_not_anatomically_interpreted"},size
     finally:
         temp.unlink(missing_ok=True)
         await upload.close()
@@ -141,7 +149,11 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
         for index,upload in enumerate(images):
             record,size=await _store_upload(upload,folder,MAX_TOTAL_UPLOAD_MB*1024*1024-total,index)
             records.append(record); total+=size
-        pose_batch = await run_in_threadpool(analyze_poses, [folder/record["stored_name"] for record in records])
+        pose_inputs=[]
+        for record in records:
+            stored=folder/record["stored_name"]
+            pose_inputs.append(decrypt_bytes(stored.read_bytes()) if record.get("encrypted_at_rest") else stored)
+        pose_batch = await run_in_threadpool(analyze_poses, pose_inputs)
         pose_results=[{"image":record["stored_name"], **pose} for record, pose in zip(records, pose_batch)]
         height_m=validate_height(height_cm)
         image_estimates=estimate_body_measurements(pose_results,height_cm)
@@ -152,6 +164,10 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
         await run_in_threadpool(scene.export,model)
         if not model.is_file() or model.stat().st_size<100: raise RuntimeError("GLB export is empty or incomplete.")
         mesh_validation["glb_round_trip"]=await run_in_threadpool(validate_exported_glb,model,height_m)
+        if encryption_enabled():
+            encrypted_model=folder/"model.glb.enc"
+            encrypted_model.write_bytes(encrypt_bytes(model.read_bytes()))
+            model.unlink()
         consistency=validate_measurement_consistency(height_cm,supplied)
         measurement_records={}
         for dimension in dimensions:
@@ -202,9 +218,13 @@ def blueprint(project_id:str,x_project_token:str|None=Header(default=None)):
 
 @app.get("/v1/projects/{project_id}/model.glb")
 def model(project_id:str,x_project_token:str|None=Header(default=None)):
-    _require_project(project_id,x_project_token); path=UPLOAD_DIR/project_id/"model.glb"
+    _require_project(project_id,x_project_token)
+    encrypted=UPLOAD_DIR/project_id/"model.glb.enc"
+    plain=UPLOAD_DIR/project_id/"model.glb"
+    path=encrypted if encrypted.is_file() else plain
     if not path.is_file(): raise HTTPException(404,"Model not found.")
-    return FileResponse(path,media_type="model/gltf-binary",filename="humanforge-proxy.glb",headers={"X-Content-Type-Options":"nosniff"})
+    content=decrypt_bytes(path.read_bytes()) if path==encrypted else path.read_bytes()
+    return Response(content=content,media_type="model/gltf-binary",headers={"Content-Disposition":"attachment; filename=humanforge-proxy.glb","X-Content-Type-Options":"nosniff"})
 
 @app.delete("/v1/projects/{project_id}")
 def remove_project(project_id:str,x_project_token:str|None=Header(default=None)):
