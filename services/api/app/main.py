@@ -145,7 +145,6 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
           "warnings":["Image-derived segment estimates now influence proxy geometry, but they remain approximate 2D ratios without camera calibration or multi-view triangulation.","The GLB is a generic stature-scaled proxy, not a person-specific scan reconstruction.","Age band, anatomical configuration and output style are metadata only; no learned morphology model is connected.","Unknown anatomical regions have not been exhaustively inventoried; unknown count is intentionally null rather than fabricated."]}
         token,token_hash=issue_project_token()
         save_project(project_id,token_hash,report)
-        (folder/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
         logger.info("project_created id=%s images=%d bytes=%d",project_id,len(records),total)
         return {**report,"project_token":token,"mesh_url":f"/v1/projects/{project_id}/model.glb","blueprint_url":f"/v1/projects/{project_id}/blueprint.svg"}
     except HTTPException:
