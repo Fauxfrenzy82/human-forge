@@ -25,6 +25,7 @@ jobs:
           node-version: "20"
       - run: npm install --no-audit --no-fund
       - name: Commit generated lockfile
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/rebuild/')
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
