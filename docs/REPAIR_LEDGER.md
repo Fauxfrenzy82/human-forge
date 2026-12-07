@@ -32,6 +32,7 @@ This ledger tracks the audit findings against the rebuild branch. A code change 
 | HF-024 | Crashed jobs could leave orphan files or missing project records | Startup reconciles upload directories against the project registry | API implementation |
 | HF-025 | Frontend dependency resolution lacked a lockfile | Generated and committed npm package lock; frontend CI uses npm ci | Frontend CI |
 | HF-026 | Project media and report data were plaintext at rest | Fernet-authenticated encryption for stored photographs, GLB and SQLite report payloads; production startup requires the key | Encrypted end-to-end project lifecycle test |
+| HF-027 | High-severity vulnerable frontend/Python dependency versions | Upgraded to patched Next 16/React 19 and current audited Python dependencies; added npm audit and pip-audit CI gates | npm audit and pip-audit passed on the rebuild branch |
 
 ## Known scientific limitations
 
