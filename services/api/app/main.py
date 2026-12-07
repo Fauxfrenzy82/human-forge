@@ -29,6 +29,8 @@ async def lifespan(app: FastAPI):
     for path in UPLOAD_DIR.iterdir():
         if path.is_dir() and path.name not in registered:
             shutil.rmtree(path,ignore_errors=True)
+        elif path.is_file() and path.name.startswith("hf-upload-"):
+            path.unlink(missing_ok=True)
     for project_id in registered:
         if not (UPLOAD_DIR/project_id).is_dir():
             delete_project(project_id)
@@ -70,8 +72,10 @@ def _validate_id(project_id):
 
 def _require_project(project_id, token):
     _validate_id(project_id)
+    if not authorize_project(project_id,token):
+        raise HTTPException(404,"Project not found.")
     report=get_project(project_id)
-    if report is None or not authorize_project(project_id,token):
+    if report is None:
         raise HTTPException(404,"Project not found.")
     return report
 
