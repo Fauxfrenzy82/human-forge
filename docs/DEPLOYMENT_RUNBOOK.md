@@ -5,8 +5,8 @@ This runbook is the final external provisioning sequence. The code branch is pre
 ## 1. Render provisioning
 
 1. Add the billing information required by Render to plan/apply the Blueprint. The earlier plan returned need_payment_info; no service or paid resource was created.
-2. Open the repository Blueprint and review the web service and persistent disk before applying.
-3. Supply CORS_ORIGINS as a comma-separated list of exact HTTPS origins, including the production Vercel domain and the stable preview branch alias if preview testing is required.
+2. Open the repository Blueprint and review both Render resources before applying: the static web interface and the Docker API service with its persistent disk.
+3. Confirm CORS_ORIGINS is the exact HTTPS Render static-site origin: https://humanforge-web.onrender.com. Do not use a wildcard.
 4. Generate a Fernet key locally:
 
        python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
@@ -21,12 +21,11 @@ This runbook is the final external provisioning sequence. The code branch is pre
 - The Docker build downloads the pinned Pose Landmarker Lite task file, checks its byte count and SHA-256, and bakes it into the image. Startup verifies the baked asset before the API becomes ready.
 - Confirm the service logs do not contain encryption-key values, uploaded image content, or project tokens.
 
-## 3. Connect Vercel
+## 3. Deploy the Render interface
 
-1. In the Vercel project humanforge, set NEXT_PUBLIC_API_URL to the exact Render HTTPS service origin, without a trailing slash.
-2. Keep the variable in the appropriate production and preview environments.
-3. Deploy the latest branch after the Vercel deployment quota is available again. The last deployment attempt was rejected because the account exceeded its 100-deployments-per-day limit.
-4. Confirm the frontend build is READY and the browser no longer reports the API URL as unconfigured.
+1. Confirm the humanforge-web static site builds from apps/web and publishes apps/web/out.
+2. Confirm its configured API origin matches https://humanforge-api.onrender.com and that the API CORS allowlist contains the exact static-site origin.
+3. Confirm the Render static-site deployment is live and the page loads over HTTPS.
 
 ## 4. Required live acceptance test
 
@@ -46,7 +45,7 @@ Use a consenting test subject and non-sensitive sample photographs.
 
 - Render service and disk are actually provisioned.
 - HUMANFORGE_ENCRYPTION_KEY and exact CORS_ORIGINS are set.
-- Vercel NEXT_PUBLIC_API_URL is set.
+- Render-hosted static interface is live and configured for the Render API.
 - Latest GitHub backend security audit and test suite pass.
 - Latest frontend npm audit, lint, TypeScript and production build pass.
 - The complete cross-origin acceptance test passes.
