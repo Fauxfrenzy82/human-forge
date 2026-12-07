@@ -154,6 +154,11 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
 def project_detail(project_id:str,x_project_token:str|None=Header(default=None)):
     return _require_project(project_id,x_project_token)
 
+@app.get("/v1/projects/{project_id}/report.json")
+def report_export(project_id:str,x_project_token:str|None=Header(default=None)):
+    report=_require_project(project_id,x_project_token)
+    return Response(content=json.dumps(report,indent=2),media_type="application/json",headers={"Content-Disposition":"attachment; filename=humanforge-report.json","X-Content-Type-Options":"nosniff"})
+
 @app.get("/v1/projects/{project_id}/blueprint.svg")
 def blueprint(project_id:str,x_project_token:str|None=Header(default=None)):
     report=_require_project(project_id,x_project_token); subject=report["subject"]
