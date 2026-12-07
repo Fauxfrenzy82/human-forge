@@ -106,7 +106,7 @@ async def _store_upload(upload,destination,remaining,index):
                 clean.save(final,format="PNG",optimize=True)
             else:
                 clean.save(final,format="WEBP",quality=95,method=4)
-        return {"stored_name":final.name,"original_filename":Path(upload.filename or f"image-{index}").name[:180],"format":fmt,"width":width,"height":height,"bytes":size,"sha256":digest.hexdigest(),"evidence_class":"observed-image","processing_status":"validated_not_anatomically_interpreted"},size
+        return {"stored_name":final.name,"original_filename":Path(upload.filename or f"image-{index}").name[:180],"format":fmt,"width":width,"height":height,"bytes":size,"sha256":digest.hexdigest(),"evidence_class":"observed","evidence_type":"image","processing_status":"validated_not_anatomically_interpreted"},size
     finally:
         temp.unlink(missing_ok=True)
         await upload.close()
