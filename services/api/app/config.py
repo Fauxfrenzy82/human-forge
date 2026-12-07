@@ -17,6 +17,7 @@ DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(DATA_DIR / "humanforge.sqlit
 MAX_UPLOAD_MB = _int_env("MAX_UPLOAD_MB", 20, 1, 250)
 MAX_TOTAL_UPLOAD_MB = _int_env("MAX_TOTAL_UPLOAD_MB", 80, MAX_UPLOAD_MB, 1000)
 MAX_IMAGES = _int_env("MAX_IMAGES", 8, 1, 32)
+MAX_CONCURRENT_RECONSTRUCTIONS = _int_env("MAX_CONCURRENT_RECONSTRUCTIONS", 1, 1, 4)
 MAX_IMAGE_PIXELS = _int_env("MAX_IMAGE_PIXELS", 40000000, 1000000, 200000000)
 CORS_ORIGINS = [x.strip().rstrip("/") for x in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",") if x.strip()]
 APP_ENV = os.getenv("APP_ENV", "development").lower()
