@@ -20,7 +20,7 @@ def health():
     return {"status":"ok","engine":"cpu-parametric-proxy","image_reconstruction":"not-enabled"}
 
 @app.post("/v1/projects/reconstruct")
-async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=Form("unspecified"),style:str=Form("realistic-proxy"),notes:str=Form(""),images:list[UploadFile]=File(...)):
+async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=Form("unspecified"),style:str=Form("realistic-proxy"),notes:str=Form(""),measurements_json:str=Form("{}"),images:list[UploadFile]=File(...)):
     if not 30<=height_cm<=250: raise HTTPException(422,"Stature must be between 30 and 250 cm.")
     if age_band not in {"0-2","2-5","6-11","12-17","18-29","30-44","45-59","60-74","75+"}: raise HTTPException(422,"Unsupported age band.")
     if sex not in {"unspecified","female","male","custom"}: raise HTTPException(422,"Unsupported anatomical configuration.")
@@ -46,7 +46,7 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
     scene=build_proxy(height_m); scene.export(folder/"model.glb")
     report={
       "project_id":project_id,"status":"proxy-generated",
-      "subject":{"height_cm":height_cm,"age_band":age_band,"sex":sex,"style":style,"notes":notes},
+      "subject":{"height_cm":height_cm,"age_band":age_band,"sex":sex,"style":style,"notes":notes,"supplied_measurements_cm":supplied},
       "images":records,
       "measurements":{d.name:{"value_m":round(d.value_m,4),"evidence_class":d.evidence_class,"confidence":d.confidence,"provenance":d.provenance} for d in dimensions},
       "evidence_summary":{"supplied":1,"observed":len(records),"derived":0,"inferred":len(dimensions),"unknown":1},
