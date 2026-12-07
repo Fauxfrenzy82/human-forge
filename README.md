@@ -78,4 +78,4 @@ Web checks:
 
 GitHub Actions runs the API test suite on the rebuild branch and main. The web workflow separately runs TypeScript and production-build checks.
 
-See docs/TECHNICAL_FOUNDATION.md for the inverse-problem assumptions and validation requirements, and docs/REPAIR_LEDGER.md for the audit-to-repair status ledger.
+See docs/TECHNICAL_FOUNDATION.md for the inverse-problem assumptions and validation requirements, and docs/REPAIR_LEDGER.md for the audit-to-repair status ledger and docs/DEPLOYMENT_RUNBOOK.md for the external production provisioning and acceptance steps.
