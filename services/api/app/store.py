@@ -4,6 +4,7 @@ import secrets
 import sqlite3
 from datetime import datetime, timezone
 from .config import DATABASE_PATH
+from .crypto import protect_text, unprotect_text
 
 def _connect():
     DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -32,7 +33,7 @@ def issue_project_token() -> tuple[str, str]:
 
 def save_project(project_id: str, token_hash: str, report: dict):
     now = datetime.now(timezone.utc).isoformat()
-    payload = json.dumps(report, separators=(",", ":"), ensure_ascii=False)
+    payload = protect_text(json.dumps(report, separators=(",", ":"), ensure_ascii=False))
     with _connect() as conn:
         conn.execute("INSERT INTO projects(project_id,token_hash,report_json,created_at,updated_at) VALUES(?,?,?,?,?)",
                      (project_id, token_hash, payload, now, now))
@@ -40,7 +41,7 @@ def save_project(project_id: str, token_hash: str, report: dict):
 def get_project(project_id: str) -> dict | None:
     with _connect() as conn:
         row = conn.execute("SELECT report_json FROM projects WHERE project_id=?", (project_id,)).fetchone()
-    return json.loads(row["report_json"]) if row else None
+    return json.loads(unprotect_text(row["report_json"])) if row else None
 
 def authorize_project(project_id: str, token: str | None) -> bool:
     if not token:
