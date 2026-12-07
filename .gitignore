@@ -1,0 +1,14 @@
+node_modules
+.next
+out
+dist
+build
+.env
+.env.local
+.venv
+__pycache__
+*.py[cod]
+.pytest_cache
+uploads/*
+!uploads/.gitkeep
+.DS_Store
