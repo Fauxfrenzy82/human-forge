@@ -7,7 +7,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from .config import UPLOAD_DIR, MAX_UPLOAD_MB, MAX_TOTAL_UPLOAD_MB, MAX_IMAGES, MAX_IMAGE_PIXELS, CORS_ORIGINS
 from .anthropometry import baseline_dimensions, validate_height, validate_measurement_consistency
 from .geometry import build_proxy, validate_scene
-from .pose import analyze_pose
+from .pose import analyze_poses
 from .blueprint import build_blueprint_svg
 from .store import initialize_store, issue_project_token, save_project, get_project, authorize_project, delete_project, database_ready
 
@@ -117,9 +117,10 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
         for index,upload in enumerate(images):
             record,size=await _store_upload(upload,folder,MAX_TOTAL_UPLOAD_MB*1024*1024-total,index)
             records.append(record); total+=size
-        pose_results=[]
-        for record in records:
-            pose_results.append({"image":record["stored_name"],**analyze_pose(folder/record["stored_name"])})
+        pose_results=[
+            {"image":record["stored_name"], **pose}
+            for record, pose in zip(records, analyze_poses([folder/record["stored_name"] for record in records]))
+        ]
         height_m=validate_height(height_cm)
         dimensions=baseline_dimensions(height_m,supplied)
         scene=build_proxy(height_m,supplied)
