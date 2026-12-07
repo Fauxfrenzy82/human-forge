@@ -34,12 +34,13 @@ This ledger tracks the audit findings against the rebuild branch. A code change 
 | HF-026 | Project media and report data were plaintext at rest | Fernet-authenticated encryption for stored photographs, GLB and SQLite report payloads; production startup requires the key | Encrypted end-to-end project lifecycle test |
 | HF-027 | High-severity vulnerable frontend/Python dependency versions | Upgraded to patched Next 16/React 19 and current audited Python dependencies; added npm audit and pip-audit CI gates | npm audit and pip-audit passed on the rebuild branch |
 | HF-028 | MediaPipe Tasks native binding lacked GLES runtime libraries in CI | Added GLES/EGL/GL system packages to CI and the production Docker image; switched Render Blueprint to Docker runtime | Python pose smoke test passes with system libraries; production Docker build is an explicit CI gate |
+| HF-029 | Photograph permission was only described in UI copy | Added mandatory UI confirmation and server-side consent validation; direct API calls without confirmation are rejected | Project lifecycle integration test verifies rejection without consent |
 
 ## Known scientific limitations
 
 These are not cosmetic tasks and must not be represented as completed:
 
-1. Image-derived estimates prefer model-relative 3D pose-world distances and fall back to 2D landmark ratios. Camera intrinsics/extrinsics, lens distortion and subject-view orientation are not calibrated; separate views are not triangulated.
+1. Image-derived estimates prefer model-relative 3D pose-world distances and fall back to pixel-scaled 2D landmark distances (normalized coordinates are converted using the actual image width/height). Camera intrinsics/extrinsics, lens distortion and subject-view orientation are not calibrated; separate views are not triangulated.
 2. Multiple views are aggregated with robust per-measurement medians, but landmarks are not corresponded across cameras and are not triangulated into metric 3D joints.
 3. The generated mesh is still a collection of ellipsoidal components. It is not a continuous person-specific surface, watertight fused body, or scan-grade reconstruction.
 4. Face, hand, foot-detail, skin-surface, clothing, texture, hair, rigging and deformation reconstruction are not implemented.
