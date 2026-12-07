@@ -1,0 +1,48 @@
+import io
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from PIL import Image
+from fastapi.testclient import TestClient
+
+class ProjectFlowTests(unittest.TestCase):
+    def test_upload_report_model_download_and_delete_flow(self):
+        from app.main import app
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = Path(tmp)
+            upload_dir = data_dir / "uploads"
+            database = data_dir / "humanforge.sqlite3"
+            image_buffer = io.BytesIO()
+            Image.new("RGB", (128, 256), "white").save(image_buffer, format="PNG")
+            image_bytes = image_buffer.getvalue()
+            with patch("app.main.UPLOAD_DIR", upload_dir), \
+                 patch("app.store.DATABASE_PATH", database), \
+                 patch("app.main.analyze_poses", return_value=[{"status":"no_pose_detected","landmarks":[]}]):
+                with TestClient(app) as client:
+                    response = client.post(
+                        "/v1/projects/reconstruct",
+                        data={"height_cm":"170","age_band":"18-29","sex":"unspecified","style":"realistic-proxy","measurements_json":"{}"},
+                        files={"images":("front.png",image_bytes,"image/png")},
+                    )
+                    self.assertEqual(response.status_code, 200, response.text)
+                    result = response.json()
+                    project_id = result["project_id"]
+                    token = result["project_token"]
+                    self.assertEqual(result["reconstruction_level"], "parametric_proxy")
+                    self.assertEqual(result["image_pose_analysis"][0]["status"], "no_pose_detected")
+                    self.assertEqual(client.get(f"/v1/projects/{project_id}/model.glb").status_code, 404)
+                    headers = {"X-Project-Token":token}
+                    model = client.get(f"/v1/projects/{project_id}/model.glb", headers=headers)
+                    self.assertEqual(model.status_code, 200)
+                    self.assertTrue(model.content[:4] == b"glTF")
+                    report = client.get(f"/v1/projects/{project_id}/report.json", headers=headers)
+                    self.assertEqual(report.status_code, 200)
+                    self.assertEqual(report.json()["project_id"], project_id)
+                    deleted = client.delete(f"/v1/projects/{project_id}", headers=headers)
+                    self.assertEqual(deleted.status_code, 200)
+                    self.assertFalse((upload_dir / project_id).exists())
+                    self.assertEqual(client.get(f"/v1/projects/{project_id}", headers=headers).status_code, 404)
+
+if __name__ == "__main__":
+    unittest.main()
