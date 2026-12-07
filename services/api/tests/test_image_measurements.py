@@ -19,6 +19,9 @@ class ImageMeasurementTests(unittest.TestCase):
                        for name,(x,y) in pixel_coords.items()]
             results.append(estimate_body_measurements([{"status":"pose_detected","image_width":width,
                 "image_height":2000,"landmarks":landmarks}],180))
+        self.assertIn("shoulder_width", results[0])
+        self.assertIn("shoulder_width", results[1])
+        self.assertAlmostEqual(results[0]["shoulder_width"]["value_cm"], 19.48, places=2)
         self.assertAlmostEqual(results[0]["shoulder_width"]["value_cm"],
                                results[1]["shoulder_width"]["value_cm"],places=2)
 
