@@ -24,8 +24,9 @@ ALIASES = {
     "inseam_cm":"inseam",
 }
 
-def baseline_dimensions(height_m: float, supplied_cm: dict[str, float] | None = None) -> list[Dimension]:
+def baseline_dimensions(height_m: float, supplied_cm: dict[str, float] | None = None, image_estimates_cm: dict[str, dict] | None = None) -> list[Dimension]:
     supplied_cm = supplied_cm or {}
+    image_estimates_cm = image_estimates_cm or {}
     dimensions = []
     vertical_keys = {"head_height", "neck_length", "torso_length", "pelvis_height", "thigh_length", "lower_leg_length"}
     vertical_total = sum(RATIOS[name] for name in vertical_keys)
@@ -34,6 +35,10 @@ def baseline_dimensions(height_m: float, supplied_cm: dict[str, float] | None = 
         key = next((key for key, target in ALIASES.items() if target == name and key in supplied_cm), None)
         if key:
             dimensions.append(Dimension(name, supplied_cm[key] / 100.0, "supplied", 1.0, f"user-entered measurement: {key}"))
+        elif name in image_estimates_cm:
+            estimate = image_estimates_cm[name]
+            dimensions.append(Dimension(name, estimate["value_cm"] / 100.0, "inferred", None,
+                f"image-derived 2D estimate; visibility score {estimate.get('visibility_score')}; {estimate.get('provenance','camera calibration absent')}"))
         else:
             dimensions.append(Dimension(name, height_m * ratio, "inferred", None, f"generic stature ratio prior ({ratio:.3f}); not calibrated to this subject"))
     if "inseam_cm" in supplied_cm:
