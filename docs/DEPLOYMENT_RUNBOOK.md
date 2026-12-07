@@ -7,12 +7,8 @@ This runbook is the final external provisioning sequence. The code branch is pre
 1. Add the billing information required by Render to plan/apply the Blueprint. The earlier plan returned need_payment_info; no service or paid resource was created.
 2. Open the repository Blueprint and review both Render resources before applying: the static web interface and the Docker API service with its persistent disk.
 3. During the first Blueprint sync, set CORS_ORIGINS to the expected HTTPS origin derived from the humanforge-web service name (https://humanforge-web.onrender.com). After Render creates the static site, verify its actual public URL; if Render assigned a different hostname, update CORS_ORIGINS to that exact origin and redeploy the API. Do not use a wildcard.
-4. Generate a Fernet key locally:
-
-       python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-
-5. Supply that value as HUMANFORGE_ENCRYPTION_KEY. Do not commit it, put it in a URL, or send it in chat. Back it up in a separate secure location. Never change or discard it while encrypted projects exist.
-6. Wait for the Render service to become healthy.
+4. The Blueprint generates HUMANFORGE_ENCRYPTION_KEY as a random 256-bit secret during provisioning. Do not replace it casually. Before accepting real projects, export/back up the exact key from the Render service's Environment page into a separate secure password manager or encrypted offline backup. Never commit it, put it in a URL, or send it in chat.
+5. Wait for the Render API service to become healthy.
 
 ## 2. Verify the API before connecting the frontend
 
