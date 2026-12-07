@@ -12,6 +12,9 @@ on:
       - ".github/workflows/web-checks.yml"
 permissions:
   contents: write
+concurrency:
+  group: humanforge-web-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   web:
     runs-on: ubuntu-latest
@@ -32,7 +35,14 @@ jobs:
           git add package-lock.json
           if ! git diff --cached --quiet; then
             git commit -m "chore(web): commit npm dependency lockfile"
-            git push origin "HEAD:$GITHUB_REF_NAME"
+            for attempt in 1 2 3; do
+              git fetch origin "$GITHUB_REF_NAME"
+              git rebase "origin/$GITHUB_REF_NAME"
+              if git push origin "HEAD:$GITHUB_REF_NAME"; then
+                break
+              fi
+              if [ "$attempt" -eq 3 ]; then exit 1; fi
+            done
           fi
       - run: npm ci --no-audit --no-fund
       - uses: actions/upload-artifact@v4
