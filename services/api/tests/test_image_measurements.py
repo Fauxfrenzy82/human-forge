@@ -2,6 +2,26 @@ import unittest
 from app.image_measurements import estimate_body_measurements
 
 class ImageMeasurementTests(unittest.TestCase):
+    def test_2d_estimates_are_invariant_to_image_width_at_same_pixel_scale(self):
+        pixel_coords = {
+            "nose":(500,200),"left_shoulder":(400,500),"right_shoulder":(600,500),
+            "left_hip":(430,1100),"right_hip":(570,1100),
+            "left_knee":(440,1560),"right_knee":(560,1560),
+            "left_ankle":(450,1900),"right_ankle":(550,1900),
+            "left_elbow":(320,800),"right_elbow":(680,800),
+            "left_wrist":(280,1100),"right_wrist":(720,1100),
+            "left_heel":(430,1960),"right_heel":(530,1960),
+            "left_foot_index":(480,1980),"right_foot_index":(580,1980),
+        }
+        results=[]
+        for width in (1000,2000):
+            landmarks=[{"name":name,"x_normalized":x/width,"y_normalized":y/2000,"visibility":.9}
+                       for name,(x,y) in pixel_coords.items()]
+            results.append(estimate_body_measurements([{"status":"pose_detected","image_width":width,
+                "image_height":2000,"landmarks":landmarks}],180))
+        self.assertAlmostEqual(results[0]["shoulder_width"]["value_cm"],
+                               results[1]["shoulder_width"]["value_cm"],places=2)
+
     def test_model_relative_world_landmarks_are_preferred(self):
         coords = {
             "nose":(0,.70,0),
