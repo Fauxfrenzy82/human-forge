@@ -35,6 +35,7 @@ This ledger tracks the audit findings against the rebuild branch. A code change 
 | HF-027 | High-severity vulnerable frontend/Python dependency versions | Upgraded to patched Next 16/React 19 and current audited Python dependencies; added npm audit and pip-audit CI gates | npm audit and pip-audit passed on the rebuild branch |
 | HF-028 | MediaPipe Tasks native binding lacked GLES runtime libraries in CI | Added GLES/EGL/GL system packages to CI and the production Docker image; switched Render Blueprint to Docker runtime | Python pose smoke test passes with system libraries; production Docker build is an explicit CI gate |
 | HF-029 | Photograph permission was only described in UI copy | Added mandatory UI confirmation and server-side consent validation; direct API calls without confirmation are rejected | Project lifecycle integration test verifies rejection without consent |
+| HF-030 | CPU inference could be saturated by concurrent uploads on a small instance | Added a configurable semaphore with a short queue timeout and explicit 503/Retry-After response; Render defaults to one active reconstruction | Backend CI and production load test required |
 
 ## Known scientific limitations
 
@@ -57,7 +58,7 @@ These are not cosmetic tasks and must not be represented as completed:
 | OPS-003 | Render CORS value is manual | Set CORS_ORIGINS to exact Vercel production/preview origins |
 | OPS-004 | Managed key lifecycle absent | Add KMS-backed key storage, rotation, recovery and documented backup handling; current Fernet key is supplied as a private environment secret |
 | OPS-005 | No malware scanning | Add upload scanning or a documented trusted-upload policy |
-| OPS-006 | No distributed rate limiting | Add edge/API-level abuse controls before public launch |
+| OPS-006 | No distributed rate limiting | Add edge/API-level abuse controls before public launch; the local worker semaphore is capacity protection, not an IP/user rate limiter |
 | OPS-007 | No account/organization identity | Add user identity and project ownership if multi-user collaboration is required |
 | OPS-008 | SQLite is single-instance | Migrate to managed PostgreSQL and private object storage before horizontal scaling |
 | OPS-009 | No backup/restore automation | Define retention, backups, restore drills and deletion guarantees |
