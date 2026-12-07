@@ -3,7 +3,7 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 from .config import UPLOAD_DIR, MAX_UPLOAD_MB, MAX_TOTAL_UPLOAD_MB, MAX_IMAGES, MAX_IMAGE_PIXELS, CORS_ORIGINS
 from .anthropometry import baseline_dimensions, validate_height, validate_measurement_consistency
 from .geometry import build_proxy, validate_scene
@@ -89,7 +89,15 @@ async def _store_upload(upload,destination,remaining,index):
         except (UnidentifiedImageError,Image.DecompressionBombError,OSError) as exc:
             raise HTTPException(415,"Upload is not a valid image.") from exc
         final=destination/f"evidence_{index}.{formats[fmt]}"
-        os.replace(temp,final)
+        # Re-encode after EXIF orientation correction to strip GPS/device metadata.
+        with Image.open(temp) as source:
+            clean=ImageOps.exif_transpose(source)
+            if fmt=="JPEG":
+                clean.convert("RGB").save(final,format="JPEG",quality=95,optimize=True)
+            elif fmt=="PNG":
+                clean.save(final,format="PNG",optimize=True)
+            else:
+                clean.save(final,format="WEBP",quality=95,method=4)
         return {"stored_name":final.name,"original_filename":Path(upload.filename or f"image-{index}").name[:180],"format":fmt,"width":width,"height":height,"bytes":size,"sha256":digest.hexdigest(),"evidence_class":"observed-image","processing_status":"validated_not_anatomically_interpreted"},size
     finally:
         temp.unlink(missing_ok=True)
