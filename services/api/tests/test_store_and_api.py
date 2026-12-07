@@ -24,6 +24,12 @@ class StoreTests(unittest.TestCase):
         self.assertAlmostEqual(dims["inseam"].value_m, .8)
         self.assertEqual(dims["inseam"].evidence_class, "supplied")
 
+    def test_vertical_segment_priors_sum_to_stature(self):
+        from app.anthropometry import baseline_dimensions
+        dims = {d.name:d.value_m for d in baseline_dimensions(1.7)}
+        total = sum(dims[name] for name in ("head_height","neck_length","torso_length","pelvis_height","thigh_length","lower_leg_length"))
+        self.assertAlmostEqual(total, 1.7, places=9)
+
     def test_geometry_passes_basic_integrity_validation(self):
         from app.geometry import build_proxy, validate_scene
         result = validate_scene(build_proxy(1.7), 1.7)
