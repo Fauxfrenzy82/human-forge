@@ -73,7 +73,7 @@ def _read_image(source: Path | bytes):
         oriented = ImageOps.exif_transpose(image).convert("RGB")
         return np.asarray(oriented,dtype=np.uint8).copy(), oriented.size
 
-def analyze_poses(image_paths: list[Path]) -> list[dict]:
+def analyze_poses(image_paths: list[Path | bytes]) -> list[dict]:
     try:
         import mediapipe as mp
         model_path = ensure_model_asset()
