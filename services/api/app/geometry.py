@@ -2,29 +2,30 @@ import trimesh
 import numpy as np
 from .anthropometry import baseline_dimensions
 
-def build_proxy(height_m: float) -> trimesh.Scene:
-    """Build a generic stature-scaled proxy, not an individual scan reconstruction."""
-    dims={d.name:d.value_m for d in baseline_dimensions(height_m)}
+def build_proxy(height_m: float, supplied_cm: dict[str,float] | None = None) -> trimesh.Scene:
+    """Build a stature-scaled proxy with user-supplied dimensions, not a scan reconstruction."""
+    dims={d.name:d.value_m for d in baseline_dimensions(height_m,supplied_cm)}
     scene=trimesh.Scene()
     skin=np.array([190,157,135,255],dtype=np.uint8)
     cloth=np.array([112,132,126,255],dtype=np.uint8)
-    def ellipsoid(name, center, radii, color=skin):
+    def ellipsoid(name,center,radii,color=skin):
         mesh=trimesh.creation.icosphere(subdivisions=2,radius=1.0)
         mesh.vertices*=np.asarray(radii,dtype=float)
-        mesh.apply_translation(center)
-        mesh.visual.vertex_colors=color
+        mesh.apply_translation(center); mesh.visual.vertex_colors=color
         scene.add_geometry(mesh,node_name=name,geom_name=name)
     head=dims["head_height"]; torso=dims["torso_length"]
     sw=dims["shoulder_width"]; hw=dims["hip_width"]
-    thigh=dims["thigh_length"]; shin=dims["lower_leg_length"]
-    foot=dims["foot_length"]; neck_y=height_m-head
-    shoulder_y=neck_y-.10
+    thigh=dims["thigh_length"]; shin=dims["lower_leg_length"]; foot=dims["foot_length"]
+    neck_y=height_m-head; shoulder_y=neck_y-.10
+    chest_r=dims["chest_circumference"]/(2*np.pi)
+    waist_r=dims["waist_circumference"]/(2*np.pi)
+    hip_r=dims["hip_circumference"]/(2*np.pi)
     ellipsoid("head_proxy",(0,height_m-head/2,0),(head*.36,head*.50,head*.38))
     ellipsoid("neck_proxy",(0,neck_y-.025,0),(head*.17,head*.22,head*.17))
-    ellipsoid("thorax_proxy",(0,shoulder_y-torso*.28,0),(sw*.48,torso*.42,sw*.29),cloth)
-    ellipsoid("abdomen_proxy",(0,shoulder_y-torso*.68,0),(sw*.38,torso*.27,sw*.25),cloth)
+    ellipsoid("thorax_proxy",(0,shoulder_y-torso*.28,0),(max(sw*.36,chest_r*1.12),torso*.42,max(sw*.22,chest_r*.82)),cloth)
+    ellipsoid("abdomen_proxy",(0,shoulder_y-torso*.68,0),(max(sw*.28,waist_r*1.10),torso*.27,max(sw*.20,waist_r*.82)),cloth)
     leg_top=thigh+shin
-    ellipsoid("pelvis_proxy",(0,leg_top+.055,0),(hw*.52,.11,hw*.43),cloth)
+    ellipsoid("pelvis_proxy",(0,leg_top+.055,0),(max(hw*.42,hip_r*1.12),.11,max(hw*.34,hip_r*.84)),cloth)
     for side,sgn in (("left",-1),("right",1)):
         x=sgn*hw*.25
         ellipsoid(f"{side}_thigh_proxy",(x,leg_top-thigh*.5,0),(hw*.23,thigh*.53,hw*.23))
