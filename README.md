@@ -7,7 +7,8 @@ HumanForge is an evidence-aware human geometry workspace. It ingests consented p
 - Next.js / Three.js browser workspace.
 - FastAPI service with bounded, streamed image uploads.
 - JPEG, PNG and WebP validation, pixel limits, SHA-256 fingerprints, EXIF orientation correction and metadata-stripped storage.
-- CPU MediaPipe Pose 2D landmark extraction (up to 33 landmarks when a visible pose is detected).
+- CPU MediaPipe Pose Lite 2D landmark extraction (up to 33 landmarks when a visible pose is detected).
+- Stature-scaled 2D image-derived estimates for shoulder/hip width, torso, thigh, lower-leg, arm and foot segments; these estimates influence proxy geometry when supplied measurements are absent.
 - Explicit supplied-versus-inferred anthropometric values; generic priors have no fabricated confidence score.
 - Parametric GLB proxy generation and basic mesh integrity checks.
 - SVG orthographic schematic export with adaptive page fitting.
@@ -17,7 +18,7 @@ HumanForge is an evidence-aware human geometry workspace. It ingests consented p
 
 ## Scientific and product boundary
 
-The pose landmarks are 2D model inferences. They are reported with visibility values but are not calibrated 3D anatomy and do not yet deform the generated proxy. The generated GLB remains a generic parametric proxy, not a scan or exact reconstruction.
+The pose landmarks are 2D model inferences. Approximate image-space segment ratios now influence proxy dimensions, anchored to supplied stature and overridden by explicit user measurements. These estimates are not calibrated 3D anatomy: camera/view perspective, occlusion and pose remain sources of error. The generated GLB remains a parametric proxy, not a scan or exact reconstruction.
 
 Not yet implemented: camera calibration, multi-view correspondence, triangulation, bundle adjustment, person-specific 3D surface reconstruction, landmark-driven mesh fitting, calibrated population priors, age-specific morphology, face/hand reconstruction, texture recovery, or rigging. Unknown anatomy is not assigned fabricated values.
 
