@@ -3,6 +3,7 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
+from starlette.concurrency import run_in_threadpool
 from PIL import Image, ImageOps, UnidentifiedImageError
 from .config import UPLOAD_DIR, MAX_UPLOAD_MB, MAX_TOTAL_UPLOAD_MB, MAX_IMAGES, MAX_IMAGE_PIXELS, CORS_ORIGINS
 from .anthropometry import baseline_dimensions, validate_height, validate_measurement_consistency
@@ -117,15 +118,14 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
         for index,upload in enumerate(images):
             record,size=await _store_upload(upload,folder,MAX_TOTAL_UPLOAD_MB*1024*1024-total,index)
             records.append(record); total+=size
-        pose_results=[
-            {"image":record["stored_name"], **pose}
-            for record, pose in zip(records, analyze_poses([folder/record["stored_name"] for record in records]))
-        ]
+        pose_batch = await run_in_threadpool(analyze_poses, [folder/record["stored_name"] for record in records])
+        pose_results=[{"image":record["stored_name"], **pose} for record, pose in zip(records, pose_batch)]
         height_m=validate_height(height_cm)
         dimensions=baseline_dimensions(height_m,supplied)
-        scene=build_proxy(height_m,supplied)
-        mesh_validation=validate_scene(scene,height_m)
-        model=folder/"model.glb"; scene.export(model)
+        scene=await run_in_threadpool(build_proxy,height_m,supplied)
+        mesh_validation=await run_in_threadpool(validate_scene,scene,height_m)
+        model=folder/"model.glb"
+        await run_in_threadpool(scene.export,model)
         if not model.is_file() or model.stat().st_size<100: raise RuntimeError("GLB export is empty or incomplete.")
         consistency=validate_measurement_consistency(height_cm,supplied)
         report={"project_id":project_id,"status":"proxy-generated","reconstruction_level":"parametric_proxy",
