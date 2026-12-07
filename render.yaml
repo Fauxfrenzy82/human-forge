@@ -2,6 +2,7 @@ services:
   - type: web
     name: humanforge-api
     runtime: docker
+    plan: starter
     dockerfilePath: ./services/api/Dockerfile
     dockerContext: ./services/api
     healthCheckPath: /health/ready
@@ -29,6 +30,27 @@ services:
       - key: MAX_CONCURRENT_RECONSTRUCTIONS
         value: 1
       - key: CORS_ORIGINS
-        sync: false
+        value: https://humanforge-web.onrender.com
       - key: HUMANFORGE_ENCRYPTION_KEY
         sync: false
+  - type: web
+    name: humanforge-web
+    runtime: static
+    buildCommand: cd apps/web && npm ci && npm run build
+    staticPublishPath: ./apps/web/out
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=()
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=63072000; includeSubDomains; preload
