@@ -60,23 +60,27 @@ export default function Home() {
     if (!list) return;
     const accepted = ["image/jpeg", "image/png", "image/webp"];
     const incoming = Array.from(list);
-    if (files.length + incoming.length > 8) setError("A project can contain at most 8 photographs.");
     const invalid = incoming.filter(f => !accepted.includes(f.type));
     const oversized = incoming.filter(f => f.size > 20 * 1024 * 1024);
-    if (invalid.length) setError("Only JPEG, PNG and WebP photographs are accepted.");
-    else if (oversized.length) setError("Each image must be 20 MB or smaller.");
-    else setError("");
+    const messages = [];
+    if (files.length + incoming.length > 8) messages.push("A project can contain at most 8 photographs.");
+    if (invalid.length) messages.push("Only JPEG, PNG and WebP photographs are accepted.");
+    if (oversized.length) messages.push("Each image must be 20 MB or smaller.");
+    setError(messages.join(" "));
     const valid = incoming.filter(f => accepted.includes(f.type) && f.size <= 20 * 1024 * 1024);
     setFiles(prev => [...prev, ...valid].slice(0, 8));
   }
   async function deleteCurrentProject() {
-    if (!result?.project_token) return;
-    const response = await fetch(API + "/v1/projects/" + result.project_id, {
-      method: "DELETE", headers: { "X-Project-Token": result.project_token }
-    });
-    if (!response.ok) { setError("Project deletion failed."); return; }
-    sessionStorage.removeItem("humanforge:last-project");
-    setResult(null);
+    if (!result?.project_token || !window.confirm("Permanently delete this project, its photographs and generated files?")) return;
+    try {
+      const response = await fetch(API + "/v1/projects/" + result.project_id, {
+        method: "DELETE", headers: { "X-Project-Token": result.project_token }
+      });
+      if (!response.ok) throw new Error("Project deletion failed.");
+      sessionStorage.removeItem("humanforge:last-project");
+      setResult(null);
+      setError("");
+    } catch (e) { setError(e instanceof Error ? e.message : "Project deletion failed."); }
   }
   async function downloadAsset(path: string, filename: string) {
     if (!result?.project_token) return;
