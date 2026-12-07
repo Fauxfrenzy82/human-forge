@@ -24,6 +24,16 @@ class StoreTests(unittest.TestCase):
         self.assertAlmostEqual(dims["inseam"].value_m, .8)
         self.assertEqual(dims["inseam"].evidence_class, "supplied")
 
+    def test_user_measurement_overrides_image_estimate(self):
+        from app.anthropometry import baseline_dimensions
+        estimates = {"shoulder_width":{"value_cm":39.0,"visibility_score":0.55,"provenance":"synthetic test"}}
+        image_only = {d.name:d for d in baseline_dimensions(1.7,{},estimates)}
+        supplied = {d.name:d for d in baseline_dimensions(1.7,{"shoulder_width_cm":42.0},estimates)}
+        self.assertAlmostEqual(image_only["shoulder_width"].value_m,.39)
+        self.assertEqual(image_only["shoulder_width"].evidence_class,"inferred")
+        self.assertAlmostEqual(supplied["shoulder_width"].value_m,.42)
+        self.assertEqual(supplied["shoulder_width"].evidence_class,"supplied")
+
     def test_vertical_segment_priors_sum_to_stature(self):
         from app.anthropometry import baseline_dimensions
         dims = {d.name:d.value_m for d in baseline_dimensions(1.7)}
