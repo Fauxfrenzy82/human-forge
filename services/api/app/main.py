@@ -7,11 +7,11 @@ from fastapi.responses import Response
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from PIL import Image, ImageOps, UnidentifiedImageError
-from .config import UPLOAD_DIR, MAX_UPLOAD_MB, MAX_TOTAL_UPLOAD_MB, MAX_IMAGES, MAX_IMAGE_PIXELS, CORS_ORIGINS, APP_ENV
+from .config import UPLOAD_DIR, MAX_UPLOAD_MB, MAX_TOTAL_UPLOAD_MB, MAX_IMAGES, MAX_IMAGE_PIXELS, CORS_ORIGINS, APP_ENV, POSE_MODEL_PATH
 from .anthropometry import baseline_dimensions, validate_height, validate_measurement_consistency
 from .image_measurements import estimate_body_measurements
 from .geometry import build_proxy, validate_scene, validate_exported_glb
-from .pose import analyze_poses
+from .pose import analyze_poses, ensure_model_asset
 from .schemas import SubjectInput, EvidenceValue
 from .crypto import encryption_enabled, encrypt_bytes, decrypt_bytes, require_encryption_key
 from .blueprint import build_blueprint_svg
@@ -23,6 +23,7 @@ logger=logging.getLogger("humanforge.api")
 async def lifespan(app: FastAPI):
     UPLOAD_DIR.mkdir(parents=True,exist_ok=True)
     require_encryption_key(APP_ENV)
+    ensure_model_asset()
     initialize_store()
     registered=set(list_project_ids())
     for path in UPLOAD_DIR.iterdir():
