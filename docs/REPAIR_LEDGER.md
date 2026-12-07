@@ -33,6 +33,7 @@ This ledger tracks the audit findings against the rebuild branch. A code change 
 | HF-025 | Frontend dependency resolution lacked a lockfile | Generated and committed npm package lock; frontend CI uses npm ci | Frontend CI |
 | HF-026 | Project media and report data were plaintext at rest | Fernet-authenticated encryption for stored photographs, GLB and SQLite report payloads; production startup requires the key | Encrypted end-to-end project lifecycle test |
 | HF-027 | High-severity vulnerable frontend/Python dependency versions | Upgraded to patched Next 16/React 19 and current audited Python dependencies; added npm audit and pip-audit CI gates | npm audit and pip-audit passed on the rebuild branch |
+| HF-028 | MediaPipe Tasks native binding lacked GLES runtime libraries in CI | Added GLES/EGL/GL system packages to CI and the production Docker image; switched Render Blueprint to Docker runtime | Python pose smoke test passes with system libraries; production Docker build is an explicit CI gate |
 
 ## Known scientific limitations
 
