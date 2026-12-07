@@ -41,6 +41,8 @@ class ProjectFlowTests(unittest.TestCase):
                     project_folder = upload_dir / project_id
                     self.assertTrue((project_folder / "evidence_0.png.enc").is_file())
                     self.assertTrue((project_folder / "model.glb.enc").is_file())
+                    self.assertFalse((project_folder / "evidence_0.png").exists())
+                    self.assertFalse((project_folder / "model.glb").exists())
                     with sqlite3.connect(database) as db:
                         stored_report = db.execute("SELECT report_json FROM projects WHERE project_id=?", (project_id,)).fetchone()[0]
                     self.assertTrue(stored_report.startswith("enc:v1:"))
