@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 class ProjectFlowTests(unittest.TestCase):
     def test_upload_report_model_download_and_delete_flow(self):
         from app.main import app
+        from app import store
         with tempfile.TemporaryDirectory() as tmp:
             data_dir = Path(tmp)
             upload_dir = data_dir / "uploads"
@@ -23,6 +24,7 @@ class ProjectFlowTests(unittest.TestCase):
                  patch("app.main.UPLOAD_DIR", upload_dir), \
                  patch("app.main.ensure_model_asset", return_value=Path(tmp) / "model.task"), \
                  patch("app.store.DATABASE_PATH", database), \
+                 patch("app.store.DATABASE_URL", ""), \
                  patch("app.main.analyze_poses", return_value=[{"status":"no_pose_detected","landmarks":[]}]):
                 with TestClient(app) as client:
                     denied = client.post(
@@ -47,10 +49,9 @@ class ProjectFlowTests(unittest.TestCase):
                     self.assertEqual(result["images"][0]["evidence_type"], "image")
                     self.assertTrue(result["images"][0]["encrypted_at_rest"])
                     project_folder = upload_dir / project_id
-                    self.assertTrue((project_folder / "evidence_0.png.enc").is_file())
-                    self.assertTrue((project_folder / "model.glb.enc").is_file())
-                    self.assertFalse((project_folder / "evidence_0.png").exists())
-                    self.assertFalse((project_folder / "model.glb").exists())
+                    self.assertFalse(project_folder.exists())
+                    self.assertIsNotNone(store.get_artifact(project_id, "evidence_0.png.enc"))
+                    self.assertIsNotNone(store.get_artifact(project_id, "model.glb.enc"))
                     with sqlite3.connect(database) as db:
                         stored_report = db.execute("SELECT report_json FROM projects WHERE project_id=?", (project_id,)).fetchone()[0]
                     self.assertTrue(stored_report.startswith("enc:v1:"))
@@ -66,6 +67,7 @@ class ProjectFlowTests(unittest.TestCase):
                     deleted = client.delete(f"/v1/projects/{project_id}", headers=headers)
                     self.assertEqual(deleted.status_code, 200)
                     self.assertFalse((upload_dir / project_id).exists())
+                    self.assertIsNone(store.get_artifact(project_id, "model.glb.enc"))
                     self.assertEqual(client.get(f"/v1/projects/{project_id}", headers=headers).status_code, 404)
 
 if __name__ == "__main__":
