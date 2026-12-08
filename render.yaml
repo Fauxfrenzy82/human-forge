@@ -4,20 +4,21 @@ services:
     runtime: docker
     dockerfilePath: ./services/api/Dockerfile
     dockerContext: ./services/api
+    plan: free
     healthCheckPath: /health/ready
-    disk:
-      name: humanforge-data
-      mountPath: /var/data
-      sizeGB: 10
     envVars:
       - key: APP_ENV
         value: production
       - key: DATA_DIR
-        value: /var/data
+        value: /tmp/humanforge
       - key: UPLOAD_DIR
-        value: /var/data/uploads
+        value: /tmp/humanforge/uploads
       - key: DATABASE_PATH
-        value: /var/data/humanforge.sqlite3
+        value: /tmp/humanforge.sqlite3
+      - key: DATABASE_URL
+        sync: false
+      - key: MAX_DATABASE_STORAGE_MB
+        value: 700
       - key: POSE_MODEL_PATH
         value: /app/models/pose_landmarker_lite.task
       - key: MAX_UPLOAD_MB
