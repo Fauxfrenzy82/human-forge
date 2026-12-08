@@ -6,7 +6,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .config import DATABASE_PATH
+from .config import APP_ENV, DATABASE_PATH
 from .crypto import protect_text, unprotect_text
 
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
@@ -31,6 +31,8 @@ def _connect():
 
 
 def initialize_store():
+    if APP_ENV == "production" and not _is_postgres():
+        raise RuntimeError("DATABASE_URL is required in production; SQLite is not durable on ephemeral hosts.")
     with _connect() as conn:
         if _is_postgres():
             conn.execute("""
