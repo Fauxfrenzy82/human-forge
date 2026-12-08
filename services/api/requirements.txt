@@ -7,3 +7,4 @@ trimesh==5.2.2
 Pillow==13.0.0
 mediapipe==0.10.35
 cryptography==50.0.0
+psycopg[binary]==3.2.9
