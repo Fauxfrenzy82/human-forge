@@ -15,7 +15,7 @@ from .pose import analyze_poses, ensure_model_asset
 from .schemas import SubjectInput, EvidenceValue
 from .crypto import encryption_enabled, encrypt_bytes, decrypt_bytes, require_encryption_key
 from .blueprint import build_blueprint_svg
-from .store import initialize_store, issue_project_token, save_project, get_project, authorize_project, delete_project, database_ready, list_project_ids
+from .store import initialize_store, issue_project_token, save_project, save_artifact, get_artifact, get_project, authorize_project, delete_project, database_ready
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL","INFO"))
 logger=logging.getLogger("humanforge.api")
@@ -25,15 +25,14 @@ async def lifespan(app: FastAPI):
     require_encryption_key(APP_ENV)
     ensure_model_asset()
     initialize_store()
-    registered=set(list_project_ids())
+    # The API filesystem is deliberately temporary. Durable project records and
+    # encrypted artifacts live in Postgres, so a restart must never infer that a
+    # project is missing merely because its local working directory disappeared.
     for path in UPLOAD_DIR.iterdir():
-        if path.is_dir() and path.name not in registered:
-            shutil.rmtree(path,ignore_errors=True)
+        if path.is_dir():
+            shutil.rmtree(path, ignore_errors=True)
         elif path.is_file() and path.name.startswith("hf-upload-"):
             path.unlink(missing_ok=True)
-    for project_id in registered:
-        if not (UPLOAD_DIR/project_id).is_dir():
-            delete_project(project_id)
     yield
 
 app=FastAPI(title="HumanForge API",version="0.2.0",description="Evidence-aware parametric human geometry workspace.",lifespan=lifespan)
@@ -73,9 +72,9 @@ def liveness():
 @app.get("/health/ready")
 def readiness():
     db_ok=database_ready()
-    storage_ok=UPLOAD_DIR.exists() and os.access(UPLOAD_DIR,os.W_OK)
-    payload={"status":"ready" if db_ok and storage_ok else "degraded","database":"ok" if db_ok else "unavailable","storage":"writable" if storage_ok else "unavailable","engine":"cpu-parametric-proxy","image_reconstruction":"2d-pose-landmarks-plus-parametric-proxy"}
-    return payload if db_ok and storage_ok else Response(content=json.dumps(payload),status_code=503,media_type="application/json")
+    storage_ok=db_ok
+    payload={"status":"ready" if db_ok else "degraded","database":"ok" if db_ok else "unavailable","storage":"postgres-artifact-store-ok" if storage_ok else "unavailable","engine":"cpu-parametric-proxy","image_reconstruction":"2d-pose-landmarks-plus-parametric-proxy"}
+    return payload if db_ok else Response(content=json.dumps(payload),status_code=503,media_type="application/json")
 
 def _validate_id(project_id):
     if not PROJECT_ID_RE.fullmatch(project_id):
@@ -215,6 +214,13 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
             + (["Pose landmarks were detected, but no usable image-derived dimensions passed the quality checks."] if any(p.get("status")=="pose_detected" for p in pose_results) and not image_estimates else [])}
         token,token_hash=issue_project_token()
         save_project(project_id,token_hash,report)
+        # Persist every validated source image and generated model before the
+        # temporary working directory is discarded. In production the bytes
+        # are encrypted before entering Postgres.
+        for artifact_path in folder.iterdir():
+            if artifact_path.is_file():
+                save_artifact(project_id,artifact_path.name,artifact_path.read_bytes())
+        shutil.rmtree(folder,ignore_errors=True)
         logger.info("project_created id=%s images=%d bytes=%d",project_id,len(records),total)
         return {**report,"project_token":token,"mesh_url":f"/v1/projects/{project_id}/model.glb","blueprint_url":f"/v1/projects/{project_id}/blueprint.svg"}
     except HTTPException:
@@ -240,16 +246,19 @@ def blueprint(project_id:str,x_project_token:str|None=Header(default=None)):
 @app.get("/v1/projects/{project_id}/model.glb")
 def model(project_id:str,x_project_token:str|None=Header(default=None)):
     _require_project(project_id,x_project_token)
-    encrypted=UPLOAD_DIR/project_id/"model.glb.enc"
-    plain=UPLOAD_DIR/project_id/"model.glb"
-    path=encrypted if encrypted.is_file() else plain
-    if not path.is_file(): raise HTTPException(404,"Model not found.")
-    content=decrypt_bytes(path.read_bytes()) if path==encrypted else path.read_bytes()
+    encrypted=get_artifact(project_id,"model.glb.enc")
+    plain=get_artifact(project_id,"model.glb")
+    if encrypted is not None:
+        content=decrypt_bytes(encrypted)
+    elif plain is not None:
+        content=plain
+    else:
+        raise HTTPException(404,"Model not found.")
     return Response(content=content,media_type="model/gltf-binary",headers={"Content-Disposition":"attachment; filename=humanforge-proxy.glb","X-Content-Type-Options":"nosniff"})
 
 @app.delete("/v1/projects/{project_id}")
 def remove_project(project_id:str,x_project_token:str|None=Header(default=None)):
-    _require_project(project_id,x_project_token); delete_project(project_id)
-    shutil.rmtree(UPLOAD_DIR/project_id,ignore_errors=True)
+    _require_project(project_id,x_project_token)
+    delete_project(project_id)  # FK cascade removes all stored image/model artifacts.
     logger.info("project_deleted id=%s",project_id)
     return {"deleted":True,"project_id":project_id}
