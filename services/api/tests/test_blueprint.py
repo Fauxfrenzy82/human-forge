@@ -8,8 +8,9 @@ class BlueprintTests(unittest.TestCase):
         self.assertIn("FRONT",svg)
         self.assertIn("SIDE",svg)
         self.assertIn("REAR",svg)
-        self.assertIn("SCALE 1:10",svg)
-        self.assertIn("Shoulder width: 43.0 cm",svg)
+        self.assertIn("not photo-derived anatomical contours",svg)
+        self.assertIn("FIT SCALE",svg)
+        self.assertIn("Shoulder width 43.0 cm",svg)
 
 if __name__=="__main__":
     unittest.main()

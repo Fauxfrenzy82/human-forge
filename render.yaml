@@ -1,15 +1,61 @@
 services:
   - type: web
     name: humanforge-api
-    runtime: python
-    rootDir: services/api
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
-    healthCheckPath: /health
+    runtime: docker
+    dockerfilePath: ./services/api/Dockerfile
+    dockerContext: ./services/api
+    plan: free
+    healthCheckPath: /health/ready
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.11.9
+      - key: APP_ENV
+        value: production
+      - key: DATA_DIR
+        value: /tmp/humanforge
+      - key: UPLOAD_DIR
+        value: /tmp/humanforge/uploads
+      - key: DATABASE_PATH
+        value: /tmp/humanforge.sqlite3
+      - key: DATABASE_URL
+        sync: false
+      - key: MAX_DATABASE_STORAGE_MB
+        value: 700
+      - key: POSE_MODEL_PATH
+        value: /app/models/pose_landmarker_lite.task
       - key: MAX_UPLOAD_MB
         value: 20
+      - key: MAX_TOTAL_UPLOAD_MB
+        value: 80
+      - key: MAX_IMAGES
+        value: 8
+      - key: MAX_CONCURRENT_RECONSTRUCTIONS
+        value: 1
       - key: CORS_ORIGINS
         sync: false
+      - key: HUMANFORGE_ENCRYPTION_KEY
+        generateValue: true
+
+  - type: web
+    name: humanforge-web
+    runtime: static
+    rootDir: apps/web
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./out
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=()
+    envVars:
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          type: web
+          name: humanforge-api
+          envVarKey: RENDER_EXTERNAL_URL

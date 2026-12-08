@@ -1,0 +1,35 @@
+name: HumanForge web checks
+on:
+  push:
+    branches: [main, "rebuild/**"]
+    paths:
+      - "apps/web/**"
+      - ".github/workflows/web-checks.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - ".github/workflows/web-checks.yml"
+permissions:
+  contents: read
+concurrency:
+  group: humanforge-web-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --no-audit --no-fund
+      - run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: https://example.invalid

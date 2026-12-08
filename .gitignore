@@ -12,3 +12,10 @@ __pycache__
 uploads/*
 !uploads/.gitkeep
 .DS_Store
+
+data/
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+*.task
+*.download
