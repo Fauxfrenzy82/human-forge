@@ -1,21 +1,22 @@
 # HumanForge deployment runbook
 
-The Blueprint now supports a zero-manual-environment demo deployment. The ChatGPT direct bridge is not part of this product path.
+The HumanForge deployment now follows the same Render Blueprint secret pattern used by the existing Gemma and KRATOS services.
 
-## 1. Render provisioning
+## 1. Render + Neon provisioning
 
-1. Create/sync the `humanforge-api` Render web service from this repository and branch using Docker, Dockerfile `services/api/Dockerfile`, context `services/api`, Free plan and Frankfurt region.
-2. The Blueprint supplies the API settings, CORS origin and frontend API URL automatically. No manual `DATABASE_URL` or `CORS_ORIGINS` entry is required for the demo path.
-3. Render generates `HUMANFORGE_ENCRYPTION_KEY`. Keep it stable and back it up securely before accepting real projects; losing or changing it makes stored encrypted artifacts unreadable.
-4. The API uses SQLite at `/tmp/humanforge.sqlite3` when `DATABASE_URL` is absent. This is only a temporary demo fallback: Render's filesystem is ephemeral and projects/models may disappear after restart or redeploy.
-5. For durable use, set `DATABASE_URL` privately in the Render service environment to the Neon/Postgres connection string. Do not commit it, paste it into chat, or place it in logs.
+1. Sync the `humanforge-api` service from this repository and branch using Docker, Dockerfile `services/api/Dockerfile`, context `services/api`, Free plan and Frankfurt region.
+2. The Blueprint declares `DATABASE_URL` with `sync: false`. Render asks for this secret during initial Blueprint sync; supply the connection string for the dedicated Neon project `humanforge-persistence`, database `humanforge`. This is the same pattern used by Gemma and KRATOS.
+3. Do not reuse another application's database URL. HumanForge has its own Neon project.
+4. The Blueprint generates `HUMANFORGE_ENCRYPTION_KEY`. Back it up securely before accepting real projects; losing or changing it makes stored encrypted artifacts unreadable.
+5. CORS is preconfigured for `https://humanforge-web.onrender.com`; the frontend API URL is linked automatically from the API service's `RENDER_EXTERNAL_URL`.
+6. Keep `MAX_CONCURRENT_RECONSTRUCTIONS=1` on the Free instance. Do not deploy production traffic until API readiness passes.
 
 ## 2. Verify the API
 
 - GET `/health/live` must return a live response.
-- GET `/health/ready` must report the database and artifact store ready.
+- GET `/health/ready` must report Postgres and database-backed artifact-store readiness.
 - The Docker build downloads both pinned model assets, checks their byte counts and SHA-256 digests, and bakes them into the image.
-- Readiness must report the pose and human-region segmentation models as present.
+- Readiness must report the pose model and human-region segmentation model as present.
 - Confirm service logs do not contain encryption-key values, uploaded image content, or project tokens.
 
 ## 3. Verify the interface
@@ -34,12 +35,12 @@ Use a consenting test subject and non-sensitive sample photographs.
 4. Confirm supplied measurements override image estimates and the vertical segment chain sums to supplied stature.
 5. Download the GLB, SVG blueprint and JSON report.
 6. Confirm project tokens are required for private report and asset retrieval.
-7. Delete the project and confirm its records and artifacts are removed.
-8. If using Neon, restart the service and confirm retained projects remain readable with the same encryption key.
+7. Delete the project and confirm its Postgres project row and all related artifact rows are removed.
+8. Restart the service and confirm retained projects remain readable with the same encryption key.
 
 ## 5. Production boundary
 
-Do not treat the SQLite fallback as durable production storage. Render Free filesystems are ephemeral; projects and generated models may disappear after restart or redeploy. Configure Neon/Postgres through Render's private environment settings before relying on persistence. The Fernet key remains mandatory in production and must be backed up securely.
+Do not mark production complete until Render API and frontend services are live, Postgres readiness passes, the generated encryption key is safely backed up, and the full cross-origin acceptance test passes.
 
 Camera calibration, multi-view correspondence, triangulation, person-specific surface reconstruction, face/hand topology, texture recovery and rigging are not yet implemented. The GLB is a parametric proxy, not an exact scan.
 
@@ -47,4 +48,5 @@ Camera calibration, multi-view correspondence, triangulation, person-specific su
 
 - Render Free web services spin down after inactivity and may take time to wake.
 - The API remains single-instance because reconstruction uses an in-process CPU semaphore.
+- The Neon project has a bounded logical storage quota and the API stops artifact writes at its configured safety ceiling.
 - For larger-scale use, move binary artifacts to object storage and retain Postgres for metadata and authorization.
