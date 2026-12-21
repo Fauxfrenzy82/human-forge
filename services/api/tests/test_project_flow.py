@@ -73,7 +73,7 @@ class ProjectFlowTests(unittest.TestCase):
                     self.assertEqual(report.json()["project_id"], project_id)
                     preview = client.get(f"/v1/projects/{project_id}/segmentation/0.png", headers=headers)
                     self.assertEqual(preview.status_code, 200)
-                    self.assertEqual(preview.content[:8], b"\\x89PNG\\r\\n\\x1a\\n")
+                    self.assertEqual(preview.content[:8], bytes([137,80,78,71,13,10,26,10]))
                     deleted = client.delete(f"/v1/projects/{project_id}", headers=headers)
                     self.assertEqual(deleted.status_code, 200)
                     self.assertFalse((upload_dir / project_id).exists())
