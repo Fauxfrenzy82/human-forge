@@ -36,7 +36,7 @@ class ProjectFlowTests(unittest.TestCase):
                     self.assertIn("permission", denied.json()["detail"])
                     response = client.post(
                         "/v1/projects/reconstruct",
-                        data={"height_cm":"170","age_band":"18-29","sex":"unspecified","style":"realistic-proxy","measurements_json":"{}","consent_confirmed":"true"},
+                        data={"height_cm":"170","age_band":"18-29","sex":"unspecified","style":"realistic-proxy","measurements_json":"{}","image_views_json":"[\"front\"]","consent_confirmed":"true"},
                         files={"images":("front.png",image_bytes,"image/png")},
                     )
                     self.assertEqual(response.status_code, 200, response.text)
@@ -47,6 +47,9 @@ class ProjectFlowTests(unittest.TestCase):
                     self.assertEqual(result["image_pose_analysis"][0]["status"], "no_pose_detected")
                     self.assertEqual(result["images"][0]["evidence_class"], "observed")
                     self.assertEqual(result["images"][0]["evidence_type"], "image")
+                    self.assertEqual(result["images"][0]["view_label"], "front")
+                    self.assertIn("quality_assessment", result["images"][0])
+                    self.assertIn("image_quality_assessment", result["pipeline"])
                     self.assertTrue(result["images"][0]["encrypted_at_rest"])
                     project_folder = upload_dir / project_id
                     self.assertFalse(project_folder.exists())
