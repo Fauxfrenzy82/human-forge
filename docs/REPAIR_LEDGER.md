@@ -97,7 +97,7 @@ Required before merging the draft pull request:
 The acquisition-quality module is deliberately conservative. It does not infer body shape or assign reconstruction confidence. User-declared camera views are stored as metadata and are not represented as machine-verified orientations.
 
 | HF-041 | Added a pinned Apache-2.0 MediaPipe Selfie Multiclass Segmenter for background, hair, body-skin, face-skin, clothes and accessories | Asset byte count/SHA-256 pinned; real CPU model smoke test added; CI pending |
-| HF-042 | Added per-photo semantic region-area summaries to persisted reports and the frontend | Backend and frontend CI pending |
+| HF-042 | Added per-photo semantic region-area summaries and authenticated downloadable overlays; overlays are encrypted at rest with other project artifacts | Backend and frontend CI pending |
 | HF-043 | Added segmentation model asset verification to Docker image build and API readiness | Docker build and live readiness pending |
 | HF-044 | Added model catalog documenting provenance, license, known limitations and reconstruction-model licensing restrictions | Documentation committed |
 
