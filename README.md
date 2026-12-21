@@ -27,7 +27,7 @@ Not yet implemented: camera calibration, multi-view correspondence, triangulatio
 ## Stack
 
 - Web: Next.js App Router, TypeScript, Tailwind, Three.js / React Three Fiber
-- API: Python 3.11, FastAPI, Pillow, MediaPipe Pose, NumPy, trimesh
+- API: Python 3.11, FastAPI, Pillow, MediaPipe Pose and ImageSegmenter, NumPy, trimesh
 - Project metadata and encrypted artifacts: Neon/Postgres; SQLite is local development only
 - Geometry units: metres internally; GLB coordinates in metres
 - Hosting: Render static site (apps/web) and Render Docker web service (services/api)
@@ -51,7 +51,7 @@ Set NEXT_PUBLIC_API_URL=http://localhost:8000 in .env.local.
 
 ## Deployment configuration
 
-The root render.yaml defines both the Render-hosted web interface and API, plus the API persistent disk, upload limits and readiness check. The web interface is exported as a static site and served by Render. Its NEXT_PUBLIC_API_URL is wired to the API service's RENDER_EXTERNAL_URL through a Blueprint service reference, so the API hostname is not hardcoded. Set CORS_ORIGINS to the exact HTTPS URL Render assigns to the static site during the first Blueprint sync; do not use a wildcard.
+The root render.yaml defines the Render-hosted web interface and API, upload limits, verified pose/segmentation model assets and readiness check. The API uses a temporary filesystem and Neon/Postgres for durable project data; no Render disk is attached. The web interface is exported as a static site and served by Render. Its NEXT_PUBLIC_API_URL is wired to the API service's RENDER_EXTERNAL_URL through a Blueprint service reference, so the API hostname is not hardcoded. Set CORS_ORIGINS to the exact HTTPS URL Render assigns to the static site during the first Blueprint sync; do not use a wildcard.
 
 The Render API filesystem is temporary. Neon/Postgres stores project metadata and encrypted uploaded images, reports and generated GLB artifacts. The API remains single-instance because reconstruction uses an in-process CPU semaphore; durable background jobs and object storage are required before horizontal scaling.
 
