@@ -38,7 +38,7 @@ async def lifespan(app: FastAPI):
             path.unlink(missing_ok=True)
     yield
 
-app=FastAPI(title="HumanForge API",version="0.2.0",description="Evidence-aware parametric human geometry workspace.",lifespan=lifespan)
+app=FastAPI(title="HumanForge API",version="0.3.0",description="Evidence-aware human image analysis and parametric geometry workspace.",lifespan=lifespan)
 app.add_middleware(CORSMiddleware,allow_origins=CORS_ORIGINS,allow_credentials=False,allow_methods=["GET","POST","DELETE","OPTIONS"],allow_headers=["Content-Type","X-Project-Token"])
 
 @app.middleware("http")
@@ -65,7 +65,7 @@ async def reconstruction_slot():
 
 @app.get("/")
 def root():
-    return {"name":"HumanForge API","version":"0.2.0","docs":"/docs","health":"/health/ready"}
+    return {"name":"HumanForge API","version":"0.3.0","docs":"/docs","health":"/health/ready"}
 
 @app.get("/health")
 @app.get("/health/live")
