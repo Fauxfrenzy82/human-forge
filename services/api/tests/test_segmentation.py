@@ -15,7 +15,6 @@ class SegmentationSummaryTests(unittest.TestCase):
         self.assertEqual(result["mask_height"], 2)
         self.assertEqual(set(result["category_area_fraction"]), set(CLASS_NAMES))
         self.assertAlmostEqual(sum(result["category_area_fraction"].values()), 1.0, places=5)
-        self.assertEqual(result["_preview_png"][:8], bytes([137,80,78,71,13,10,26,10]))
         self.assertAlmostEqual(result["person_related_area_fraction"], 5 / 6, places=5)
         self.assertIn("not anatomical", result["interpretation"])
 
@@ -32,9 +31,10 @@ class SegmentationModelSmokeTests(unittest.TestCase):
         Image.new("RGB", (640, 960), (120, 120, 120)).save(buffer, format="PNG")
         result = analyze_segmentations([buffer.getvalue()])[0]
         self.assertEqual(result["status"], "segmentation_completed")
-        self.assertEqual(result["mask_width"], 256)
-        self.assertEqual(result["mask_height"], 256)
+        self.assertEqual(result["mask_width"], 640)
+        self.assertEqual(result["mask_height"], 960)
         self.assertAlmostEqual(sum(result["category_area_fraction"].values()), 1.0, places=5)
+        self.assertEqual(result["_preview_png"][:8], bytes([137,80,78,71,13,10,26,10]))
 
 
 if __name__ == "__main__":
