@@ -10,6 +10,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from .config import UPLOAD_DIR, MAX_UPLOAD_MB, MAX_TOTAL_UPLOAD_MB, MAX_IMAGES, MAX_IMAGE_PIXELS, MAX_CONCURRENT_RECONSTRUCTIONS, CORS_ORIGINS, APP_ENV, POSE_MODEL_PATH
 from .anthropometry import baseline_dimensions, validate_height, validate_measurement_consistency
 from .image_measurements import estimate_body_measurements
+from .image_quality import assess_image_quality
 from .geometry import build_proxy, validate_scene, validate_exported_glb
 from .pose import analyze_poses, ensure_model_asset
 from .schemas import SubjectInput, EvidenceValue
@@ -72,9 +73,11 @@ def liveness():
 @app.get("/health/ready")
 def readiness():
     db_ok=database_ready()
+    model_ok=POSE_MODEL_PATH.is_file()
     storage_ok=db_ok
-    payload={"status":"ready" if db_ok else "degraded","database":"ok" if db_ok else "unavailable","storage":"postgres-artifact-store-ok" if storage_ok else "unavailable","engine":"cpu-parametric-proxy","image_reconstruction":"2d-pose-landmarks-plus-parametric-proxy"}
-    return payload if db_ok else Response(content=json.dumps(payload),status_code=503,media_type="application/json")
+    ready=db_ok and model_ok
+    payload={"status":"ready" if ready else "degraded","database":"ok" if db_ok else "unavailable","artifact_store":"database-backed" if storage_ok else "unavailable","pose_model":"verified_asset_present" if model_ok else "missing","engine":"cpu-parametric-proxy","reconstruction_scope":"pose-landmark estimates plus parametric proxy; not multi-view anatomical reconstruction"}
+    return payload if ready else Response(content=json.dumps(payload),status_code=503,media_type="application/json")
 
 def _validate_id(project_id):
     if not PROJECT_ID_RE.fullmatch(project_id):
@@ -88,6 +91,21 @@ def _require_project(project_id, token):
     if report is None:
         raise HTTPException(404,"Project not found.")
     return report
+
+def _parse_image_views(raw, count):
+    allowed={"front","left_side","right_side","rear","three_quarter","unknown"}
+    try:
+        views=json.loads(raw or "[]")
+    except json.JSONDecodeError as exc:
+        raise HTTPException(422,"Image view labels must be valid JSON.") from exc
+    if not isinstance(views,list) or len(views) not in {0,count}:
+        raise HTTPException(422,"Provide one image view label per uploaded photograph.")
+    if not views:
+        return ["unknown"]*count
+    if any(not isinstance(view,str) or view not in allowed for view in views):
+        raise HTTPException(422,"Unsupported image view label.")
+    return views
+
 
 def _parse_measurements(raw):
     try: supplied=json.loads(raw or "{}")
@@ -147,7 +165,7 @@ async def _store_upload(upload,destination,remaining,index):
         await upload.close()
 
 @app.post("/v1/projects/reconstruct")
-async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=Form("unspecified"),style:str=Form("realistic-proxy"),notes:str=Form(""),measurements_json:str=Form("{}"),consent_confirmed:bool=Form(False),images:list[UploadFile]=File(...),_slot:None=Depends(reconstruction_slot)):
+async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=Form("unspecified"),style:str=Form("realistic-proxy"),notes:str=Form(""),measurements_json:str=Form("{}"),image_views_json:str=Form("[]"),consent_confirmed:bool=Form(False),images:list[UploadFile]=File(...),_slot:None=Depends(reconstruction_slot)):
     if not consent_confirmed:
         raise HTTPException(422,"Confirm that you have permission to upload and process every person's photographs.")
     try:
@@ -161,6 +179,7 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
     notes=subject_input.notes
     if not images or len(images)>MAX_IMAGES: raise HTTPException(422,f"Upload between 1 and {MAX_IMAGES} images.")
     supplied=_parse_measurements(measurements_json)
+    image_views=_parse_image_views(image_views_json,len(images))
     if supplied.get("inseam_cm",0) >= height_cm:
         raise HTTPException(422,"Inseam must be shorter than stature.")
     project_id=str(uuid.uuid4()); folder=UPLOAD_DIR/project_id; folder.mkdir(parents=True,exist_ok=False)
@@ -168,13 +187,19 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
     try:
         for index,upload in enumerate(images):
             record,size=await _store_upload(upload,folder,MAX_TOTAL_UPLOAD_MB*1024*1024-total,index)
+            record["view_label"]=image_views[index]
+            if any(existing["sha256"]==record["sha256"] for existing in records):
+                raise HTTPException(422,"Duplicate photographs detected. Each uploaded image must provide distinct evidence.")
             records.append(record); total+=size
         pose_inputs=[]
         for record in records:
             stored=folder/record["stored_name"]
             pose_inputs.append(decrypt_bytes(stored.read_bytes()) if record.get("encrypted_at_rest") else stored)
+        quality_results=await run_in_threadpool(lambda: [assess_image_quality(data) for data in pose_inputs])
+        for record,quality in zip(records,quality_results):
+            record["quality_assessment"]=quality
         pose_batch = await run_in_threadpool(analyze_poses, pose_inputs)
-        pose_results=[{"image":record["stored_name"], **pose} for record, pose in zip(records, pose_batch)]
+        pose_results=[{"image":record["stored_name"],"view_label":record["view_label"], **pose} for record, pose in zip(records, pose_batch)]
         height_m=validate_height(height_cm)
         image_estimates=estimate_body_measurements(pose_results,height_cm)
         dimensions=baseline_dimensions(height_m,supplied,image_estimates)
@@ -201,15 +226,16 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
           "image_pose_analysis":pose_results,
           "image_derived_measurements":image_estimates,
           "measurements":measurement_records,
-          "evidence_summary":{"supplied":1+len(supplied),"observed":len(records),"derived":0,"inferred":sum(d.evidence_class=="inferred" for d in dimensions),"unknown":None},
+          "evidence_summary":{"supplied":1+len(supplied),"observed":len(records),"derived":sum(d.evidence_class=="derived" for d in dimensions),"inferred":sum(d.evidence_class=="inferred" for d in dimensions),"unknown":None},
           "validation":{"mesh":mesh_validation,"measurement_warnings":consistency},
-          "pipeline":{"image_validation":"passed","image_landmark_detection":"completed" if any(p.get("status")=="pose_detected" for p in pose_results) else "inference_error" if any(p.get("status") in {"inference_error","unavailable"} for p in pose_results) else "no_pose_detected","image_measurement_estimation":"completed" if image_estimates else "no_usable_measurements","camera_calibration":"not_performed","multi_view_reconstruction":"not_performed","geometry_generation":"passed","mesh_validation":"basic_geometric_integrity"},
+          "pipeline":{"image_validation":"passed","image_quality_assessment":"heuristic_review_flags_only","image_view_labels":"user_supplied_not_automatically_verified","image_landmark_detection":"completed" if any(p.get("status")=="pose_detected" for p in pose_results) else "inference_error" if any(p.get("status") in {"inference_error","unavailable"} for p in pose_results) else "no_pose_detected","image_measurement_estimation":"completed" if image_estimates else "no_usable_measurements","camera_calibration":"not_performed","multi_view_reconstruction":"not_performed","geometry_generation":"passed","mesh_validation":"basic_geometric_integrity"},
           "warnings":[
             "Image-derived segment estimates prefer model-relative 3D pose distances (2D fallback) and influence proxy geometry; they are not camera-calibrated or triangulated across views.",
             "The GLB is a generic parametric proxy, not a person-specific continuous-surface scan reconstruction.",
             "Age band, anatomical configuration and output style are metadata only; no learned age/style morphology model is connected.",
             "Unknown anatomical regions have not been exhaustively inventoried; unknown count is intentionally null rather than fabricated.",
-          ] + (["Pose model inference failed or was unavailable; image-derived measurements were not produced."] if any(p.get("status") in {"inference_error","unavailable"} for p in pose_results) else [])
+          ] + (["One or more photographs have basic acquisition-quality warnings; inspect the per-image flags before relying on derived estimates."] if any(q.get("flags") for q in quality_results) else [])
+            + (["Pose model inference failed or was unavailable; image-derived measurements were not produced."] if any(p.get("status") in {"inference_error","unavailable"} for p in pose_results) else [])
             + (["No usable full-body pose was detected; generic priors were used where measurements were not supplied."] if pose_results and not any(p.get("status")=="pose_detected" for p in pose_results) else [])
             + (["Pose landmarks were detected, but no usable image-derived dimensions passed the quality checks."] if any(p.get("status")=="pose_detected" for p in pose_results) and not image_estimates else [])}
         token,token_hash=issue_project_token()
