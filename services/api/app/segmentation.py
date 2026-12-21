@@ -71,9 +71,9 @@ def _image_array(source: bytes) -> np.ndarray:
 
 
 def summarize_category_mask(mask: np.ndarray) -> dict:
-    values = np.asarray(mask, dtype=np.uint8)
+    values = np.squeeze(np.asarray(mask, dtype=np.uint8))
     if values.ndim != 2 or values.size == 0:
-        raise ValueError("Segmentation category mask must be a non-empty 2D array.")
+        raise ValueError(f"Segmentation category mask must reduce to a non-empty 2D array; received shape {np.asarray(mask).shape}.")
     counts = np.bincount(values.reshape(-1), minlength=len(CLASS_NAMES))[:len(CLASS_NAMES)]
     total = int(counts.sum())
     fractions = {name: round(int(count) / total, 6) for name, count in zip(CLASS_NAMES, counts)}
