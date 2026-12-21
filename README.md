@@ -10,7 +10,7 @@ HumanForge is an evidence-aware human geometry workspace. It ingests consented p
 - CPU MediaPipe Pose Landmarker Lite extraction (up to 33 image-space and model-relative 3D landmarks); the task asset is downloaded and SHA-256 verified during the Docker build, then baked into the image; local development caches it at POSE_MODEL_PATH.
 - Stature-scaled model-relative 3D pose estimates (with 2D fallback) for shoulder/hip width, torso, thigh, lower-leg, arm and foot segments; these estimates influence proxy geometry when supplied measurements are absent.
 - Per-photo user-declared view labels (front, left/right side, rear, three-quarter, unknown), duplicate-image rejection, and conservative resolution/exposure/blur acquisition diagnostics. These checks are not anatomical confidence or multi-view reconstruction.
-- Pinned MediaPipe multiclass segmentation of background, hair, body-skin, face-skin, clothes and accessories; per-photo class-area summaries are included as semantic evidence, not anatomy or measurements.
+- Pinned MediaPipe multiclass segmentation of background, hair, body-skin, face-skin, clothes and accessories; per-photo class-area summaries and downloadable authenticated visual overlays are included as semantic evidence, not anatomy or measurements.
 - Explicit supplied-versus-inferred anthropometric values; generic priors have no fabricated confidence score.
 - Parametric GLB proxy generation and basic mesh integrity checks.
 - SVG orthographic schematic export with adaptive page fitting.
