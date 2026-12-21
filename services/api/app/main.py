@@ -200,8 +200,16 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
             pose_inputs.append(decrypt_bytes(stored.read_bytes()) if record.get("encrypted_at_rest") else stored)
         quality_results=await run_in_threadpool(lambda: [assess_image_quality(data) for data in pose_inputs])
         segmentation_results=await run_in_threadpool(analyze_segmentations, pose_inputs)
-        for record,quality,segmentation in zip(records,quality_results,segmentation_results):
+        for index,(record,quality,segmentation) in enumerate(zip(records,quality_results,segmentation_results)):
             record["quality_assessment"]=quality
+            preview_bytes=segmentation.pop("_preview_png",None)
+            if preview_bytes:
+                preview_name=f"segmentation_{index}.png"
+                if encryption_enabled():
+                    (folder/(preview_name+".enc")).write_bytes(encrypt_bytes(preview_bytes))
+                else:
+                    (folder/preview_name).write_bytes(preview_bytes)
+                record["segmentation_preview_name"]=preview_name
             record["segmentation_summary"]=segmentation
         pose_batch = await run_in_threadpool(analyze_poses, pose_inputs)
         pose_results=[{"image":record["stored_name"],"view_label":record["view_label"], **pose} for record, pose in zip(records, pose_batch)]
@@ -269,6 +277,22 @@ def project_detail(project_id:str,x_project_token:str|None=Header(default=None))
 def report_export(project_id:str,x_project_token:str|None=Header(default=None)):
     report=_require_project(project_id,x_project_token)
     return Response(content=json.dumps(report,indent=2),media_type="application/json",headers={"Content-Disposition":"attachment; filename=humanforge-report.json","X-Content-Type-Options":"nosniff"})
+
+@app.get("/v1/projects/{project_id}/segmentation/{image_index}.png")
+def segmentation_preview(project_id:str,image_index:int,x_project_token:str|None=Header(default=None)):
+    report=_require_project(project_id,x_project_token)
+    if image_index<0 or image_index>=len(report.get("images",[])):
+        raise HTTPException(404,"Segmentation preview not found.")
+    preview_name=f"segmentation_{image_index}.png"
+    encrypted=get_artifact(project_id,preview_name+".enc")
+    plain=get_artifact(project_id,preview_name)
+    if encrypted is not None:
+        content=decrypt_bytes(encrypted)
+    elif plain is not None:
+        content=plain
+    else:
+        raise HTTPException(404,"Segmentation preview not found.")
+    return Response(content=content,media_type="image/png",headers={"Content-Disposition":f"attachment; filename=humanforge-segmentation-{image_index}.png","X-Content-Type-Options":"nosniff"})
 
 @app.get("/v1/projects/{project_id}/blueprint.svg")
 def blueprint(project_id:str,x_project_token:str|None=Header(default=None)):
