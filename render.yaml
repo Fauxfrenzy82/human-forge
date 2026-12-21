@@ -5,7 +5,7 @@ services:
     dockerfilePath: ./services/api/Dockerfile
     dockerContext: ./services/api
     plan: free
-    region: frankfurt
+    region: virginia
     healthCheckPath: /health/ready
     envVars:
       - key: APP_ENV
@@ -33,7 +33,7 @@ services:
       - key: MAX_CONCURRENT_RECONSTRUCTIONS
         value: 1
       - key: CORS_ORIGINS
-        sync: false
+        value: https://humanforge-web.onrender.com
       - key: HUMANFORGE_ENCRYPTION_KEY
         generateValue: true
 

@@ -32,7 +32,7 @@ def _connect():
 
 def initialize_store():
     if APP_ENV == "production" and not _is_postgres():
-        raise RuntimeError("DATABASE_URL is required in production; SQLite is not durable on ephemeral hosts.")
+        raise RuntimeError("DATABASE_URL is required in production; SQLite is development-only.")
     with _connect() as conn:
         if _is_postgres():
             conn.execute("""
@@ -168,10 +168,7 @@ def database_ready() -> bool:
     try:
         with _connect() as conn:
             conn.execute("SELECT 1").fetchone()
-            if _is_postgres():
-                conn.execute("SELECT 1 FROM project_artifacts LIMIT 1")
-            else:
-                conn.execute("SELECT 1 FROM project_artifacts LIMIT 1")
+            conn.execute("SELECT 1 FROM project_artifacts LIMIT 1")
         return True
     except Exception:
         return False
