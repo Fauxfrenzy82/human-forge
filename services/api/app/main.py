@@ -7,12 +7,13 @@ from fastapi.responses import Response
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from PIL import Image, ImageOps, UnidentifiedImageError
-from .config import UPLOAD_DIR, MAX_UPLOAD_MB, MAX_TOTAL_UPLOAD_MB, MAX_IMAGES, MAX_IMAGE_PIXELS, MAX_CONCURRENT_RECONSTRUCTIONS, CORS_ORIGINS, APP_ENV, POSE_MODEL_PATH
+from .config import UPLOAD_DIR, MAX_UPLOAD_MB, MAX_TOTAL_UPLOAD_MB, MAX_IMAGES, MAX_IMAGE_PIXELS, MAX_CONCURRENT_RECONSTRUCTIONS, CORS_ORIGINS, APP_ENV, POSE_MODEL_PATH, SEGMENTATION_MODEL_PATH
 from .anthropometry import baseline_dimensions, validate_height, validate_measurement_consistency
 from .image_measurements import estimate_body_measurements
 from .image_quality import assess_image_quality
 from .geometry import build_proxy, validate_scene, validate_exported_glb
 from .pose import analyze_poses, ensure_model_asset
+from .segmentation import analyze_segmentations, ensure_segmentation_model
 from .schemas import SubjectInput, EvidenceValue
 from .crypto import encryption_enabled, encrypt_bytes, decrypt_bytes, require_encryption_key
 from .blueprint import build_blueprint_svg
@@ -25,6 +26,7 @@ async def lifespan(app: FastAPI):
     UPLOAD_DIR.mkdir(parents=True,exist_ok=True)
     require_encryption_key(APP_ENV)
     ensure_model_asset()
+    ensure_segmentation_model()
     initialize_store()
     # The API filesystem is deliberately temporary. Durable project records and
     # encrypted artifacts live in Postgres, so a restart must never infer that a
@@ -73,10 +75,11 @@ def liveness():
 @app.get("/health/ready")
 def readiness():
     db_ok=database_ready()
-    model_ok=POSE_MODEL_PATH.is_file()
+    pose_model_ok=POSE_MODEL_PATH.is_file()
+    segmentation_model_ok=SEGMENTATION_MODEL_PATH.is_file()
     storage_ok=db_ok
-    ready=db_ok and model_ok
-    payload={"status":"ready" if ready else "degraded","database":"ok" if db_ok else "unavailable","artifact_store":"database-backed" if storage_ok else "unavailable","pose_model":"verified_asset_present" if model_ok else "missing","engine":"cpu-parametric-proxy","reconstruction_scope":"pose-landmark estimates plus parametric proxy; not multi-view anatomical reconstruction"}
+    ready=db_ok and pose_model_ok and segmentation_model_ok
+    payload={"status":"ready" if ready else "degraded","database":"ok" if db_ok else "unavailable","artifact_store":"database-backed" if storage_ok else "unavailable","pose_model":"verified_asset_present" if pose_model_ok else "missing","human_region_segmentation_model":"verified_asset_present" if segmentation_model_ok else "missing","engine":"cpu-parametric-proxy-with-multiclass-segmentation","reconstruction_scope":"pose landmarks and semantic image regions plus parametric proxy; not camera-calibrated multi-view anatomy"}
     return payload if ready else Response(content=json.dumps(payload),status_code=503,media_type="application/json")
 
 def _validate_id(project_id):
@@ -196,8 +199,10 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
             stored=folder/record["stored_name"]
             pose_inputs.append(decrypt_bytes(stored.read_bytes()) if record.get("encrypted_at_rest") else stored)
         quality_results=await run_in_threadpool(lambda: [assess_image_quality(data) for data in pose_inputs])
-        for record,quality in zip(records,quality_results):
+        segmentation_results=await run_in_threadpool(analyze_segmentations, pose_inputs)
+        for record,quality,segmentation in zip(records,quality_results,segmentation_results):
             record["quality_assessment"]=quality
+            record["segmentation_summary"]=segmentation
         pose_batch = await run_in_threadpool(analyze_poses, pose_inputs)
         pose_results=[{"image":record["stored_name"],"view_label":record["view_label"], **pose} for record, pose in zip(records, pose_batch)]
         height_m=validate_height(height_cm)
@@ -228,13 +233,14 @@ async def reconstruct(height_cm:float=Form(...),age_band:str=Form(...),sex:str=F
           "measurements":measurement_records,
           "evidence_summary":{"supplied":1+len(supplied),"observed":len(records),"derived":sum(d.evidence_class=="derived" for d in dimensions),"inferred":sum(d.evidence_class=="inferred" for d in dimensions),"unknown":None},
           "validation":{"mesh":mesh_validation,"measurement_warnings":consistency},
-          "pipeline":{"image_validation":"passed","image_quality_assessment":"heuristic_review_flags_only","image_view_labels":"user_supplied_not_automatically_verified","image_landmark_detection":"completed" if any(p.get("status")=="pose_detected" for p in pose_results) else "inference_error" if any(p.get("status") in {"inference_error","unavailable"} for p in pose_results) else "no_pose_detected","image_measurement_estimation":"completed" if image_estimates else "no_usable_measurements","camera_calibration":"not_performed","multi_view_reconstruction":"not_performed","geometry_generation":"passed","mesh_validation":"basic_geometric_integrity"},
+          "pipeline":{"image_validation":"passed","image_quality_assessment":"heuristic_review_flags_only","image_view_labels":"user_supplied_not_automatically_verified","human_region_segmentation":"completed" if any(s.get("status")=="segmentation_completed" for s in segmentation_results) else "inference_error","image_landmark_detection":"completed" if any(p.get("status")=="pose_detected" for p in pose_results) else "inference_error" if any(p.get("status") in {"inference_error","unavailable"} for p in pose_results) else "no_pose_detected","image_measurement_estimation":"completed" if image_estimates else "no_usable_measurements","camera_calibration":"not_performed","multi_view_reconstruction":"not_performed","geometry_generation":"passed","mesh_validation":"basic_geometric_integrity"},
           "warnings":[
             "Image-derived segment estimates prefer model-relative 3D pose distances (2D fallback) and influence proxy geometry; they are not camera-calibrated or triangulated across views.",
             "The GLB is a generic parametric proxy, not a person-specific continuous-surface scan reconstruction.",
             "Age band, anatomical configuration and output style are metadata only; no learned age/style morphology model is connected.",
             "Unknown anatomical regions have not been exhaustively inventoried; unknown count is intentionally null rather than fabricated.",
           ] + (["One or more photographs have basic acquisition-quality warnings; inspect the per-image flags before relying on derived estimates."] if any(q.get("flags") for q in quality_results) else [])
+            + (["Human-region segmentation failed for one or more photographs; region-area summaries are incomplete."] if any(s.get("status")!="segmentation_completed" for s in segmentation_results) else [])
             + (["Pose model inference failed or was unavailable; image-derived measurements were not produced."] if any(p.get("status") in {"inference_error","unavailable"} for p in pose_results) else [])
             + (["No usable full-body pose was detected; generic priors were used where measurements were not supplied."] if pose_results and not any(p.get("status")=="pose_detected" for p in pose_results) else [])
             + (["Pose landmarks were detected, but no usable image-derived dimensions passed the quality checks."] if any(p.get("status")=="pose_detected" for p in pose_results) and not image_estimates else [])}
