@@ -31,10 +31,8 @@ def _connect():
 
 
 def initialize_store():
-    # DATABASE_URL is optional for a zero-setup demo. Without Postgres, SQLite
-    # is used; on Render's ephemeral filesystem this is NOT durable and data
-    # may disappear after restart or redeploy. Configure DATABASE_URL for
-    # persistent production storage.
+    if APP_ENV == "production" and not _is_postgres():
+        raise RuntimeError("DATABASE_URL is required in production; SQLite is development-only.")
     with _connect() as conn:
         if _is_postgres():
             conn.execute("""
