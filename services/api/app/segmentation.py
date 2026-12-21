@@ -88,6 +88,32 @@ def summarize_category_mask(mask: np.ndarray) -> dict:
     }
 
 
+def render_segmentation_overlay(source: bytes, mask: np.ndarray) -> bytes:
+    """Create a bounded, inspectable semantic overlay for the project artifact store."""
+    with Image.open(BytesIO(source)) as original:
+        base = ImageOps.exif_transpose(original).convert("RGB")
+        base.thumbnail((512, 512))
+        mask_image = Image.fromarray(np.asarray(mask, dtype=np.uint8)).resize(
+            base.size, resample=Image.Resampling.NEAREST
+        )
+    labels = np.asarray(mask_image, dtype=np.uint8)
+    rgba = np.zeros((labels.shape[0], labels.shape[1], 4), dtype=np.uint8)
+    palette = {
+        1: (255, 178, 64, 145),
+        2: (75, 205, 130, 145),
+        3: (75, 165, 255, 165),
+        4: (245, 90, 135, 130),
+        5: (185, 145, 245, 150),
+    }
+    for category, color in palette.items():
+        rgba[labels == category] = color
+    overlay = Image.fromarray(rgba, mode="RGBA")
+    composite = Image.alpha_composite(base.convert("RGBA"), overlay)
+    output = BytesIO()
+    composite.save(output, format="PNG", optimize=True)
+    return output.getvalue()
+
+
 def analyze_segmentations(image_bytes: list[bytes]) -> list[dict]:
     model_path = ensure_segmentation_model()
     options = mp.tasks.vision.ImageSegmenterOptions(
@@ -105,8 +131,10 @@ def analyze_segmentations(image_bytes: list[bytes]) -> list[dict]:
                 result = segmenter.segment(mp_image)
                 if result.category_mask is None:
                     raise RuntimeError("Segmenter returned no category mask.")
-                summary = summarize_category_mask(result.category_mask.numpy_view())
+                category_mask = result.category_mask.numpy_view().copy()
+                summary = summarize_category_mask(category_mask)
                 summary["status"] = "segmentation_completed"
+                summary["_preview_png"] = render_segmentation_overlay(source, category_mask)
                 results.append(summary)
             except Exception:
                 logger.exception("human_region_segmentation_failed image_index=%d", index)
