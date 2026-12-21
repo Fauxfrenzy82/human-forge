@@ -8,7 +8,7 @@ const API = configuredApi
   ? (/^https?:\/\//i.test(configuredApi) ? configuredApi : `https://${configuredApi}`)
   : (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "");
 
-type Result = { project_id: string; project_token: string; status: string; mesh_url?: string; images?: Array<{ stored_name?: string; view_label?: string; quality_assessment?: { quality_class?: string; flags?: string[] } }>; measurements: Record<string, { value_m: number; evidence_class: string; confidence: number | null; provenance: string }>; evidence_summary: Record<string, number | null>; image_pose_analysis?: Array<{ image: string; status: string; landmark_count?: number }>; validation?: { mesh?: { mesh_count: number; height_m: number; validation: string }; measurement_warnings?: string[] }; warnings: string[] };
+type Result = { project_id: string; project_token: string; status: string; mesh_url?: string; images?: Array<{ stored_name?: string; view_label?: string; quality_assessment?: { quality_class?: string; flags?: string[] } }>; measurements: Record<string, { value_m: number; evidence_class: string; confidence: number | null; provenance: string }>; evidence_summary: Record<string, number | null>; image_pose_analysis?: Array<{ image: string; status: string; view_label?: string; landmark_count?: number }>; validation?: { mesh?: { mesh_count: number; height_m: number; validation: string }; measurement_warnings?: string[] }; warnings: string[] };
 export default function Home() {
   const [files, setFiles] = useState<File[]>([]);
   const [photoViews, setPhotoViews] = useState<string[]>([]);
