@@ -16,6 +16,8 @@ services:
         value: /tmp/humanforge/uploads
       - key: DATABASE_PATH
         value: /tmp/humanforge.sqlite3
+      - key: DATABASE_URL
+        sync: false
       - key: MAX_DATABASE_STORAGE_MB
         value: 700
       - key: POSE_MODEL_PATH
