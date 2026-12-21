@@ -1,5 +1,8 @@
 import unittest
+import os
+import io
 import numpy as np
+from PIL import Image
 
 from app.segmentation import summarize_category_mask, CLASS_NAMES
 
@@ -18,6 +21,19 @@ class SegmentationSummaryTests(unittest.TestCase):
     def test_invalid_mask_is_rejected(self):
         with self.assertRaises(ValueError):
             summarize_category_mask(np.array([], dtype=np.uint8))
+
+
+class SegmentationModelSmokeTests(unittest.TestCase):
+    @unittest.skipUnless(os.getenv("HUMANFORGE_MODEL_SMOKE") == "1", "model smoke test runs in CI")
+    def test_pinned_model_runs_real_inference(self):
+        from app.segmentation import analyze_segmentations
+        buffer = io.BytesIO()
+        Image.new("RGB", (640, 960), (120, 120, 120)).save(buffer, format="PNG")
+        result = analyze_segmentations([buffer.getvalue()])[0]
+        self.assertEqual(result["status"], "segmentation_completed")
+        self.assertEqual(result["mask_width"], 256)
+        self.assertEqual(result["mask_height"], 256)
+        self.assertAlmostEqual(sum(result["category_area_fraction"].values()), 1.0)
 
 
 if __name__ == "__main__":
