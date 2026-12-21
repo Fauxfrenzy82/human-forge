@@ -1,12 +1,12 @@
 name: HumanForge web checks
 on:
   push:
-    branches: [main, "rebuild/**"]
+    branches: [main, "rebuild/**", "implementation/**"]
     paths:
       - "apps/web/**"
       - ".github/workflows/web-checks.yml"
   pull_request:
-    branches: [main]
+    branches: [main, "rebuild/**"]
     paths:
       - "apps/web/**"
       - ".github/workflows/web-checks.yml"
