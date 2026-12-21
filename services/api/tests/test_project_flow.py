@@ -36,7 +36,7 @@ class ProjectFlowTests(unittest.TestCase):
                     self.assertIn("permission", denied.json()["detail"])
                     response = client.post(
                         "/v1/projects/reconstruct",
-                        data={"height_cm":"170","age_band":"18-29","sex":"unspecified","style":"realistic-proxy","measurements_json":"{}","consent_confirmed":"true"},
+                        data={"height_cm":"170","age_band":"18-29","sex":"unspecified","style":"realistic-proxy","measurements_json":"{}","image_views_json":"[\"front\"]","consent_confirmed":"true"},
                         files={"images":("front.png",image_bytes,"image/png")},
                     )
                     self.assertEqual(response.status_code, 200, response.text)
@@ -47,6 +47,13 @@ class ProjectFlowTests(unittest.TestCase):
                     self.assertEqual(result["image_pose_analysis"][0]["status"], "no_pose_detected")
                     self.assertEqual(result["images"][0]["evidence_class"], "observed")
                     self.assertEqual(result["images"][0]["evidence_type"], "image")
+                    self.assertEqual(result["images"][0]["view_label"], "front")
+                    self.assertIn("quality_assessment", result["images"][0])
+                    self.assertIn("image_quality_assessment", result["pipeline"])
+                    self.assertEqual(result["images"][0]["segmentation_summary"]["status"], "segmentation_completed")
+                    self.assertAlmostEqual(sum(result["images"][0]["segmentation_summary"]["category_area_fraction"].values()), 1.0, places=5)
+                    self.assertEqual(result["images"][0]["segmentation_preview_name"], "segmentation_0.png")
+                    self.assertIsNotNone(store.get_artifact(project_id, "segmentation_0.png.enc"))
                     self.assertTrue(result["images"][0]["encrypted_at_rest"])
                     project_folder = upload_dir / project_id
                     self.assertFalse(project_folder.exists())
@@ -64,6 +71,9 @@ class ProjectFlowTests(unittest.TestCase):
                     report = client.get(f"/v1/projects/{project_id}/report.json", headers=headers)
                     self.assertEqual(report.status_code, 200)
                     self.assertEqual(report.json()["project_id"], project_id)
+                    preview = client.get(f"/v1/projects/{project_id}/segmentation/0.png", headers=headers)
+                    self.assertEqual(preview.status_code, 200)
+                    self.assertEqual(preview.content[:8], bytes([137,80,78,71,13,10,26,10]))
                     deleted = client.delete(f"/v1/projects/{project_id}", headers=headers)
                     self.assertEqual(deleted.status_code, 200)
                     self.assertFalse((upload_dir / project_id).exists())

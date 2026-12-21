@@ -18,7 +18,8 @@ The API now uses a Render Free Docker web service for CPU inference and Neon Pos
 
 - GET /health/live must return a live response.
 - GET /health/ready must report Postgres and database-backed artifact-store readiness.
-- The Docker build downloads the pinned Pose Landmarker Lite task file, checks its byte count and SHA-256, and bakes it into the image. Startup verifies the baked asset before the API becomes ready.
+- The Docker build downloads both the pinned Pose Landmarker Lite task and the pinned MediaPipe Selfie Multiclass Segmenter, checks their byte counts and SHA-256 digests, and bakes them into the image. Startup verifies both baked assets before the API becomes ready.
+- Readiness must report the pose model and human-region segmentation model as present.
 - Confirm the service logs do not contain encryption-key values, uploaded image content, or project tokens.
 
 ## 3. Deploy the Render interface
@@ -32,14 +33,15 @@ The API now uses a Render Free Docker web service for CPU inference and Neon Pos
 Use a consenting test subject and non-sensitive sample photographs.
 
 1. Confirm the photograph permission statement, then upload front/side/rear images within the configured limits.
-2. Confirm the API reports per-image pose status and explicit warnings where a pose is not detected.
-3. Confirm image-derived estimates list their provenance and remain marked inferred; test both portrait and landscape photographs.
-4. Confirm supplied measurements override image estimates and the vertical segment chain sums to supplied stature.
-5. Download the GLB and open it in the viewer.
-6. Download the SVG blueprint and JSON report.
-7. Confirm source-image and GLB bytes are encrypted before being written to the Postgres artifact table, and the stored report payload starts with enc:v1:.
-8. Delete the project and confirm its Postgres project row and all related artifact rows are gone.
-9. Restart the service and confirm retained projects remain readable with the same encryption key.
+2. Confirm each photograph's declared view label is retained, and the API reports per-image pose status and explicit warnings where a pose is not detected.
+3. Confirm each image includes acquisition-quality warnings, semantic region proportions and a downloadable segmentation overlay; verify overlay downloads require the project token.
+4. Confirm image-derived estimates list their provenance and remain marked inferred; test both portrait and landscape photographs.
+5. Confirm supplied measurements override image estimates and the vertical segment chain sums to supplied stature.
+6. Download the GLB and open it in the viewer.
+7. Download the SVG blueprint and JSON report.
+8. Confirm source images, segmentation overlays and GLB bytes are encrypted before being written to the Postgres artifact table, and the stored report payload starts with enc:v1:.
+9. Delete the project and confirm its Postgres project row and all related artifact rows are gone.
+10. Restart the service and confirm retained projects remain readable with the same encryption key.
 
 ## 5. Do not mark production complete until
 

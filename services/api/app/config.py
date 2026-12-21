@@ -23,3 +23,4 @@ CORS_ORIGINS = [x.strip().rstrip("/") for x in os.getenv("CORS_ORIGINS", "http:/
 APP_ENV = os.getenv("APP_ENV", "development").lower()
 
 POSE_MODEL_PATH = Path(os.getenv("POSE_MODEL_PATH", str(DATA_DIR / "pose_landmarker_lite.task")))
+SEGMENTATION_MODEL_PATH = Path(os.getenv("SEGMENTATION_MODEL_PATH", str(DATA_DIR / "selfie_multiclass_256x256.tflite")))
