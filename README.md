@@ -9,10 +9,11 @@ HumanForge is an evidence-aware human geometry workspace. It ingests consented p
 - JPEG, PNG and WebP validation, pixel limits, SHA-256 fingerprints, EXIF orientation correction and metadata-stripped storage.
 - CPU MediaPipe Pose Landmarker Lite extraction (up to 33 image-space and model-relative 3D landmarks); the task asset is downloaded and SHA-256 verified during the Docker build, then baked into the image; local development caches it at POSE_MODEL_PATH.
 - Stature-scaled model-relative 3D pose estimates (with 2D fallback) for shoulder/hip width, torso, thigh, lower-leg, arm and foot segments; these estimates influence proxy geometry when supplied measurements are absent.
+- Per-photo user-declared view labels (front, left/right side, rear, three-quarter, unknown), duplicate-image rejection, and conservative resolution/exposure/blur acquisition diagnostics. These checks are not anatomical confidence or multi-view reconstruction.
 - Explicit supplied-versus-inferred anthropometric values; generic priors have no fabricated confidence score.
 - Parametric GLB proxy generation and basic mesh integrity checks.
 - SVG orthographic schematic export with adaptive page fitting.
-- SQLite project metadata on a persistent Render disk.
+- Neon/Postgres project metadata and encrypted artifact persistence; local SQLite is development-only.
 - Random per-project bearer tokens; private project/report/asset retrieval and project deletion.
 - Liveness/readiness endpoints and GitHub Actions backend tests.
 
@@ -26,7 +27,7 @@ Not yet implemented: camera calibration, multi-view correspondence, triangulatio
 
 - Web: Next.js App Router, TypeScript, Tailwind, Three.js / React Three Fiber
 - API: Python 3.11, FastAPI, Pillow, MediaPipe Pose, NumPy, trimesh
-- Project metadata: SQLite on persistent Render disk (single-instance deployment)
+- Project metadata and encrypted artifacts: Neon/Postgres; SQLite is local development only
 - Geometry units: metres internally; GLB coordinates in metres
 - Hosting: Render static site (apps/web) and Render Docker web service (services/api)
 
@@ -51,7 +52,7 @@ Set NEXT_PUBLIC_API_URL=http://localhost:8000 in .env.local.
 
 The root render.yaml defines both the Render-hosted web interface and API, plus the API persistent disk, upload limits and readiness check. The web interface is exported as a static site and served by Render. Its NEXT_PUBLIC_API_URL is wired to the API service's RENDER_EXTERNAL_URL through a Blueprint service reference, so the API hostname is not hardcoded. Set CORS_ORIGINS to the exact HTTPS URL Render assigns to the static site during the first Blueprint sync; do not use a wildcard.
 
-The persistent disk stores SQLite metadata, encrypted uploaded images, the generated GLB and the verified pose model asset. This is intentionally single-instance; do not add multiple API instances while using SQLite and local disk. Horizontal scaling requires managed PostgreSQL and private object storage.
+The Render API filesystem is temporary. Neon/Postgres stores project metadata and encrypted uploaded images, reports and generated GLB artifacts. The API remains single-instance because reconstruction uses an in-process CPU semaphore; durable background jobs and object storage are required before horizontal scaling.
 
 ## Project access and privacy
 
