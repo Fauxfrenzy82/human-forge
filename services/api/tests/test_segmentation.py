@@ -15,6 +15,7 @@ class SegmentationSummaryTests(unittest.TestCase):
         self.assertEqual(result["mask_height"], 2)
         self.assertEqual(set(result["category_area_fraction"]), set(CLASS_NAMES))
         self.assertAlmostEqual(sum(result["category_area_fraction"].values()), 1.0, places=5)
+        self.assertEqual(result["_preview_png"][:8], bytes([137,80,78,71,13,10,26,10]))
         self.assertAlmostEqual(result["person_related_area_fraction"], 5 / 6)
         self.assertIn("not anatomical", result["interpretation"])
 
