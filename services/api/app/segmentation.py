@@ -131,7 +131,7 @@ def analyze_segmentations(image_bytes: list[bytes]) -> list[dict]:
                 result = segmenter.segment(mp_image)
                 if result.category_mask is None:
                     raise RuntimeError("Segmenter returned no category mask.")
-                category_mask = result.category_mask.numpy_view().copy()
+                category_mask = np.squeeze(result.category_mask.numpy_view().copy())
                 summary = summarize_category_mask(category_mask)
                 summary["status"] = "segmentation_completed"
                 summary["_preview_png"] = render_segmentation_overlay(source, category_mask)
