@@ -94,7 +94,12 @@ Required before merging the draft pull request:
 | HF-039 | Corrected README and technical-foundation descriptions to match Neon/Postgres persistence and temporary Render filesystem behavior | Documentation reconciled |
 | HF-040 | Expanded GitHub Actions branch filters so implementation branches and rebuild-branch pull requests receive backend and frontend checks | CI trigger verification pending |
 
-The acquisition-quality module is deliberately conservative. It does not infer body shape, classify anatomy, or assign reconstruction confidence. User-declared camera views are stored as metadata and are not represented as machine-verified orientations.
+The acquisition-quality module is deliberately conservative. It does not infer body shape or assign reconstruction confidence. User-declared camera views are stored as metadata and are not represented as machine-verified orientations.
+
+| HF-041 | Added a pinned Apache-2.0 MediaPipe Selfie Multiclass Segmenter for background, hair, body-skin, face-skin, clothes and accessories | Asset byte count/SHA-256 pinned; real CPU model smoke test added; CI pending |
+| HF-042 | Added per-photo semantic region-area summaries to persisted reports and the frontend | Backend and frontend CI pending |
+| HF-043 | Added segmentation model asset verification to Docker image build and API readiness | Docker build and live readiness pending |
+| HF-044 | Added model catalog documenting provenance, license, known limitations and reconstruction-model licensing restrictions | Documentation committed |
 
 ## Remaining purpose-level work
 
