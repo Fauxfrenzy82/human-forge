@@ -1,9 +1,9 @@
 name: HumanForge API tests
 on:
   push:
-    branches: [main, "rebuild/**"]
+    branches: [main, "rebuild/**", "implementation/**"]
   pull_request:
-    branches: [main]
+    branches: [main, "rebuild/**"]
 concurrency:
   group: humanforge-api-${{ github.ref }}
   cancel-in-progress: true
