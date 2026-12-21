@@ -3,7 +3,8 @@ FROM python:3.11-slim
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PORT=8000 \
-    POSE_MODEL_PATH=/app/models/pose_landmarker_lite.task \\\n    SEGMENTATION_MODEL_PATH=/app/models/selfie_multiclass_256x256.tflite
+    POSE_MODEL_PATH=/app/models/pose_landmarker_lite.task \
+    SEGMENTATION_MODEL_PATH=/app/models/selfie_multiclass_256x256.tflite
 
 WORKDIR /app
 
