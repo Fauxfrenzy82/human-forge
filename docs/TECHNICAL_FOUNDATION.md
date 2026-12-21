@@ -8,7 +8,9 @@ For image i, the observation model is I_i = R(G, M, L, C_i, P_i) + noise. Geomet
 
 The CPU pipeline uses MediaPipe Pose Landmarker Lite in image mode. It returns up to 33 normalized image-space landmarks plus model-relative 3D world landmarks. The image-derived measurement adapter prefers model-relative 3D world-landmark distances, falling back to normalized x/y distances when world coordinates are unavailable. Distances are scaled to supplied stature. These model-relative coordinates are not camera-calibrated or triangulated across separate views. Visibility and presence are model quality signals, not calibrated probabilities of anatomical correctness.
 
-The adapter feeds model-relative 3D landmark distances (or normalized 2D fallback distances) into rough stature-scaled segment estimates (shoulder/hip width, torso, thighs, lower legs, arms and feet). Explicit user measurements override image estimates; image estimates override generic ratio priors. Vertical segment estimates are renormalized to the supplied stature, with supplied inseam fixing the thigh/shin total. These estimates influence the proxy but remain approximate. The adapter does not estimate camera intrinsics/extrinsics, identify view orientation, match landmarks across views, triangulate 3D joints, or deform a continuous surface. A detected landmark remains an inferred image observation rather than a 3D anatomical measurement.
+Each photograph now carries an explicit user-declared view label (front, left side, right side, rear, three-quarter, or unknown). Exact duplicate files are rejected so repeated uploads cannot masquerade as independent evidence. A separate acquisition-quality adapter reports basic resolution, exposure and blur heuristics. These flags are warnings only: they are not calibrated anatomical confidence, and view labels are not automatically verified.
+
+The adapter feeds model-relative 3D landmark distances (or normalized 2D fallback distances) into rough stature-scaled segment estimates (shoulder/hip width, torso, thighs, lower legs, arms and feet). Explicit user measurements override image estimates; image estimates override generic ratio priors. Vertical segment estimates are renormalized to the supplied stature, with supplied inseam fixing the thigh/shin total. These estimates influence the proxy but remain approximate. The adapter does not estimate camera intrinsics/extrinsics, verify user-declared view orientation, match landmarks across views, triangulate 3D joints, or deform a continuous surface. A detected landmark remains an inferred image observation rather than a 3D anatomical measurement.
 
 ## Evidence classes
 
@@ -46,7 +48,7 @@ SMPL/SMPL-X, FLAME, MANO, PIFuHD, ECON, ICON, and newer reconstruction systems a
 
 ## Storage and deployment boundary
 
-Project metadata is stored in SQLite and images/models in the Render persistent disk. This is a single-instance design. SQLite on a local persistent disk is not a distributed database; horizontal scaling requires PostgreSQL and private object storage. Project bearer tokens are stored only as SHA-256 hashes. The token is returned once at creation and must be kept by the client.
+Production project metadata and encrypted image/model/report artifacts are stored in Neon/Postgres. SQLite is local-development-only. The Render API filesystem is temporary. The current API remains single-instance because reconstruction uses an in-process CPU semaphore; durable jobs and private object storage are needed before horizontal scaling. Project bearer tokens are stored only as SHA-256 hashes. The token is returned once at creation and must be kept by the client.
 
 ## Validation
 
