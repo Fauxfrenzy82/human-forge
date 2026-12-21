@@ -1,7 +1,10 @@
-fastapi==0.115.6
+fastapi==0.165.2
 uvicorn[standard]==0.34.0
-python-multipart==0.0.20
-pydantic==2.10.4
-numpy==2.2.1
-trimesh==4.5.3
-Pillow==11.0.0
+python-multipart==0.0.31
+pydantic==2.14.4
+numpy==2.2.6
+trimesh==5.2.2
+Pillow==13.0.0
+mediapipe==0.10.35
+cryptography==50.0.0
+psycopg[binary]==3.2.9
