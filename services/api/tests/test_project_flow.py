@@ -50,6 +50,8 @@ class ProjectFlowTests(unittest.TestCase):
                     self.assertEqual(result["images"][0]["view_label"], "front")
                     self.assertIn("quality_assessment", result["images"][0])
                     self.assertIn("image_quality_assessment", result["pipeline"])
+                    self.assertEqual(result["images"][0]["segmentation_summary"]["status"], "segmentation_completed")
+                    self.assertAlmostEqual(sum(result["images"][0]["segmentation_summary"]["category_area_fraction"].values()), 1.0, places=5)
                     self.assertTrue(result["images"][0]["encrypted_at_rest"])
                     project_folder = upload_dir / project_id
                     self.assertFalse(project_folder.exists())
