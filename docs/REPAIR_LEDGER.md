@@ -80,3 +80,22 @@ Required before merging the draft pull request:
 - Render API reaches healthy readiness state after provisioning.
 - Live cross-origin authenticated workflow passes.
 - No secrets are committed to the repository.
+
+
+## Implementation branch: operational and photographic evidence upgrade
+
+| ID | Change | Verification status |
+|---|---|---|
+| HF-034 | Added per-photo user-declared view labels (front, left/right side, rear, three-quarter, unknown) and included them in the persisted evidence report | Backend integration test added; CI pending |
+| HF-035 | Added exact SHA-256 duplicate-photo rejection so repeated uploads cannot be counted as independent views | Code implemented; regression test pending |
+| HF-036 | Added conservative per-image resolution, exposure and blur heuristics with explicit warning semantics | Unit tests added; CI pending |
+| HF-037 | Added acquisition-quality flags to the project report and frontend results panel | Frontend build pending |
+| HF-038 | Strengthened readiness reporting to distinguish database/artifact-store connectivity from presence of the verified pose model asset | CI and live health check pending |
+| HF-039 | Corrected README and technical-foundation descriptions to match Neon/Postgres persistence and temporary Render filesystem behavior | Documentation reconciled |
+| HF-040 | Expanded GitHub Actions branch filters so implementation branches and rebuild-branch pull requests receive backend and frontend checks | CI trigger verification pending |
+
+The acquisition-quality module is deliberately conservative. It does not infer body shape, classify anatomy, or assign reconstruction confidence. User-declared camera views are stored as metadata and are not represented as machine-verified orientations.
+
+## Remaining purpose-level work
+
+The implementation above improves evidence capture and operational truthfulness; it does not complete anatomical reconstruction. The next engineering milestones remain camera calibration, view-aware landmark correspondence, multi-view triangulation, silhouette segmentation, continuous subject-specific surface fitting, detailed face/hand/foot models, mesh/rig quality, scan-ground-truth benchmarks, durable job execution, and object storage. These require separately licensed model assets and representative validation data. No such capability should be advertised as complete until its tests and benchmarks pass.
