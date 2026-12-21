@@ -5,7 +5,7 @@ services:
     dockerfilePath: ./services/api/Dockerfile
     dockerContext: ./services/api
     plan: free
-    region: frankfurt
+    region: virginia
     healthCheckPath: /health/ready
     envVars:
       - key: APP_ENV
