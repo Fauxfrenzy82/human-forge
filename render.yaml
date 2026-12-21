@@ -16,8 +16,6 @@ services:
         value: /tmp/humanforge/uploads
       - key: DATABASE_PATH
         value: /tmp/humanforge.sqlite3
-      - key: DATABASE_URL
-        sync: false
       - key: MAX_DATABASE_STORAGE_MB
         value: 700
       - key: POSE_MODEL_PATH
@@ -33,7 +31,7 @@ services:
       - key: MAX_CONCURRENT_RECONSTRUCTIONS
         value: 1
       - key: CORS_ORIGINS
-        sync: false
+        value: https://humanforge-web.onrender.com
       - key: HUMANFORGE_ENCRYPTION_KEY
         generateValue: true
 
