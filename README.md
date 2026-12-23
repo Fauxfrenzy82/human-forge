@@ -4,14 +4,14 @@ HumanForge is an evidence-aware human reconstruction workspace. It combines imag
 
 ## Current implementation boundary
 
-This repository contains a working CPU-first foundation: a Next.js project workspace and a FastAPI geometry service. The current geometry engine produces a dimensionally scaled, editable parametric proxy mesh from supplied measurements. It does **not** claim to infer hidden anatomy or recover a person's exact body from one photograph. Image uploads are validated and stored temporarily for the analysis pipeline; image-based landmark inference is an adapter boundary to be implemented and evaluated against licensed models/datasets.
+This repository contains a CPU-first Next.js workspace and FastAPI geometry service. The current branch adds pixel-field diagnostics, candidate foreground extraction, and a bounded weighted least-squares vertical body-chain fit that drives the parametric proxy mesh. It still does **not** claim to infer hidden anatomy or recover a person's exact body from photographs. The pixel mask is a candidate only; anatomical landmarks and calibrated multi-view reconstruction remain future work.
 
 Every generated value is classified as observed, user-supplied, derived, inferred, or unknown. Unknown regions remain explicitly uncertain.
 
 ## Stack
 
 - Web: Next.js App Router, TypeScript, Tailwind, Three.js / React Three Fiber
-- API: Python 3.11+, FastAPI, Pydantic, NumPy, trimesh, Pillow
+- API: Python 3.11+, FastAPI, Pydantic, NumPy, OpenCV (headless), trimesh, Pillow
 - Geometry: metres internally; GLB export in metres
 - Deployment: Vercel for `apps/web`; Render for `services/api`
 
@@ -56,4 +56,4 @@ Uploaded photographs are sensitive. The API currently uses temporary local stora
 5. Surface/material reconstruction, rigging, validation, and Blender/FBX/USD export.
 6. Benchmarking with scan ground truth and uncertainty calibration.
 
-See [docs/TECHNICAL_FOUNDATION.md](docs/TECHNICAL_FOUNDATION.md).
+See [docs/TECHNICAL_FOUNDATION.md](docs/TECHNICAL_FOUNDATION.md) and [docs/PIXEL_ANATOMY_ENGINE.md](docs/PIXEL_ANATOMY_ENGINE.md).
