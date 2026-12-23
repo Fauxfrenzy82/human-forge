@@ -104,6 +104,8 @@ async def reconstruct(
                 oriented = ImageOps.exif_transpose(image)
                 width, height = oriented.size
                 image_format = image.format or "IMG"
+            if width * height > 40_000_000:
+                raise HTTPException(413, "Image dimensions exceed the 40-megapixel processing limit.")
             pixel_report = analyze_image_bytes(raw)
         except (UnidentifiedImageError, OSError):
             raise HTTPException(415, f"{upload.filename or 'Upload'} is not a valid image.")
