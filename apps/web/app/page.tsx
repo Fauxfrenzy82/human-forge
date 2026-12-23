@@ -5,7 +5,8 @@ import { Upload, ScanLine, Ruler, ShieldAlert, FileDown, ImagePlus, Activity } f
 const ModelViewer = dynamic(() => import("../components/ModelViewer"), { ssr: false });
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-type Result = { project_id: string; status: string; mesh_url?: string; measurements: Record<string, unknown>; evidence_summary: Record<string, number>; warnings: string[] };
+type PixelImage = { filename?: string; pixel_analysis: { signals: Record<string, number>; segmentation: { status: string; candidate_confidence_heuristic: number; foreground_ratio: number | null; silhouette?: { height_to_width_ratio: number } | null } } };
+type Result = { project_id: string; status: string; mesh_url?: string; measurements: Record<string, unknown>; evidence_summary: Record<string, number>; warnings: string[]; images: PixelImage[]; mathematical_fit: { method: string; status: string; segments: Record<string, number>; constraints: { max_constraint_residual_m: number } } };
 export default function Home() {
   const [files, setFiles] = useState<File[]>([]);
   const [height, setHeight] = useState("170");
@@ -81,6 +82,22 @@ export default function Home() {
           {result && <div className="panel p-5 space-y-4"><div className="flex items-center justify-between"><div><div className="smallcaps">03 / Reconstruction report</div><h3 className="font-semibold mt-1">Evidence and generated assets</h3></div><div className="flex gap-2"><a className="btn btn-secondary flex items-center gap-2 text-sm" href={`${API}/v1/projects/${result.project_id}/blueprint.svg`}>Blueprint SVG</a><a className="btn btn-secondary flex items-center gap-2 text-sm" href={`${API}/v1/projects/${result.project_id}/model.glb`}><FileDown size={15}/> GLB</a></div></div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{Object.entries(result.evidence_summary).map(([k,v])=><div className="bg-[#11151a] p-3 rounded-lg" key={k}><div className="text-xl font-semibold">{v}</div><div className="text-xs text-muted capitalize">{k}</div></div>)}</div>
             <div className="text-xs text-muted">Project ID: {result.project_id} · Status: {result.status}</div>
+            <div className="rounded-lg bg-[#11151a] p-4 space-y-3">
+              <div><div className="smallcaps">Mathematical geometry fit</div><div className="text-sm mt-1">Bounded weighted least-squares · stature constraint residual {result.mathematical_fit.constraints.max_constraint_residual_m.toExponential(2)} m</div></div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{Object.entries(result.mathematical_fit.segments).map(([name,value])=><div key={name} className="text-xs"><span className="text-muted">{name.replaceAll("_"," ")}</span><div className="font-semibold">{(value*100).toFixed(1)} cm</div></div>)}</div>
+              <p className="text-[11px] text-muted">Prior-regularized inferred segment lengths. The fitted chain closes to the supplied stature; it is not a direct pixel measurement.</p>
+            </div>
+            <div className="space-y-3">
+              <div className="smallcaps">Pixel-field diagnostics</div>
+              {result.images.map((image,index)=><div key={index} className="rounded-lg border border-line p-3 space-y-2">
+                <div className="text-sm font-medium">{image.filename || `Image ${index+1}`} · {image.pixel_analysis.segmentation.status}</div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                  {Object.entries(image.pixel_analysis.signals).map(([name,value])=><div key={name}><div className="text-muted">{name.replaceAll("_"," ")}</div><div className="font-semibold">{value.toFixed(3)}</div></div>)}
+                </div>
+                {image.pixel_analysis.segmentation.silhouette && <div className="text-xs text-muted">Candidate silhouette height/width: {image.pixel_analysis.segmentation.silhouette.height_to_width_ratio.toFixed(2)} · heuristic confidence: {image.pixel_analysis.segmentation.candidate_confidence_heuristic.toFixed(2)}</div>}
+                <p className="text-[11px] text-muted">Candidate foreground extraction only; not yet a validated human-body mask.</p>
+              </div>)}
+            </div>
             {result.warnings.map((w,i)=><p key={i} className="text-xs text-amber-200 bg-amber-950/30 p-3 rounded-lg">{w}</p>)}
           </div>}
         </section>
