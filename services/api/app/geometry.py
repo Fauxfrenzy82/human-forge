@@ -49,7 +49,7 @@ def build_proxy(
     hip_r = dims["hip_circumference"] / (2 * np.pi)
 
     ellipsoid("head_proxy", (0, height_m - head / 2, 0), (head * .36, head * .50, head * .38))
-    ellipsoid("neck_proxy", (0, head_bottom - neck / 2, 0), (head * .17, neck * .52, head * .17))
+    ellipsoid("neck_proxy", (0, head_bottom - neck / 2, 0), (head * .17, neck * .50, head * .17))
     ellipsoid(
         "thorax_proxy",
         (0, pelvis_top + torso * .69, 0),
@@ -68,7 +68,7 @@ def build_proxy(
         x = sign * hw * .25
         ellipsoid(f"{side}_thigh_proxy", (x, foot_vertical + shin + thigh * .5, 0), (hw * .23, thigh * .53, hw * .23))
         ellipsoid(f"{side}_shin_proxy", (x, foot_vertical + shin * .5, 0), (hw * .15, shin * .53, hw * .16))
-        ellipsoid(f"{side}_foot_proxy", (x, foot_vertical * .5, foot * .30), (foot * .24, foot_vertical * .55, foot * .48))
+        ellipsoid(f"{side}_foot_proxy", (x, foot_vertical * .5, foot * .30), (foot * .24, foot_vertical * .50, foot * .48))
 
         sx = sign * sw * .43
         upper = dims["upper_arm_length"]
