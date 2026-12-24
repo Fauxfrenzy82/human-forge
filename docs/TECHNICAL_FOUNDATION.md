@@ -18,9 +18,17 @@ Each measurement records value, unit, evidence class, uncertainty, and provenanc
 
 The geometry API uses metres and a Y-up coordinate convention. Supplied stature anchors global scale. Pixel height alone does not determine metric scale without camera calibration or a known reference. The initial proxy uses stature and explicit segment/circumference measurements where provided; defaults are marked inferred and low confidence.
 
+## Pixel-field analysis
+
+The CPU pipeline computes image-wide luminance, chroma, gradient, edge-density, entropy, and sharpness signals. A GrabCut foreground extraction is returned only as a candidate mask with heuristic confidence; it is not semantic anatomy. Pixel coordinates are not physical dimensions without calibration or a known scale reference.
+
+## Constrained mathematical fit
+
+The proxy's vertical chain is fit with bounded equality-constrained weighted least squares. The objective regularizes segment lengths toward explicit priors while enforcing total stature and, when supplied, inseam closure. The fitted values remain inferred unless independently measured. The fitted chain drives proxy placement but does not establish individualized anatomy.
+
 ## Parametric proxy
 
-The current mesh is a collection of anatomical-region ellipsoids. It is useful for verifying scale, profile inputs, GLB transport, and 3D viewer integration. It is not a scan-quality surface, not a medically accurate model, and not a photogrammetric reconstruction.
+The current mesh is a collection of anatomical-region ellipsoids. It is useful for verifying scale, profile inputs, GLB transport, and 3D viewer integration. It is not a scan-quality surface, not a medically accurate model, and not a photogrammetric reconstruction. The current branch uses the optimized vertical chain to close the proxy to stature.
 
 ## Optimization target
 
